@@ -3,7 +3,8 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/viewer";
 import { fetchActiveSessions, fetchApps, fetchStats, fetchWeekBoards } from "@/lib/queries";
-import { attendanceRate, badgesFor, featuredSession, firstName } from "@/lib/hub";
+import { attendanceRate, badgesFor, featuredSession, firstName, needsName } from "@/lib/hub";
+import { NameForm } from "@/components/hub/NameForm";
 import { StatCard } from "@/components/ui/StatCard";
 import { BadgeChip } from "@/components/ui/BadgeChip";
 import { NextMeetingCard } from "@/components/hub/NextMeetingCard";
@@ -43,6 +44,16 @@ export default async function DashboardPage() {
           <div className="flex flex-wrap gap-2">{badges.map((b) => <BadgeChip key={b.key} badge={b} />)}</div>
         )}
       </div>
+
+      {viewer.member && needsName(viewer.member.full_name, viewer.member.email) && (
+        <div className="card flex flex-col gap-3 border-gold-300 bg-gold-50 p-5 md:flex-row md:items-center md:justify-between">
+          <div>
+            <div className="font-semibold text-navy-900">How should your name appear on the leaderboard?</div>
+            <div className="text-sm text-slate-600">We only have your email, so we guessed. Set your real name once.</div>
+          </div>
+          <NameForm current={viewer.member.full_name} compact />
+        </div>
+      )}
 
       <NextMeetingCard session={featured} attended={attendedFeatured} />
 

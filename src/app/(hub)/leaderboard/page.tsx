@@ -9,7 +9,7 @@ export default async function LeaderboardPage() {
   const stats = await fetchStats(await createClient());
   return (
     <div>
-      <PageHeader title="Leaderboard" subtitle="Weeks run Monday to Sunday (IST). Saturday meetings are worth 250 points, Monday meetings 150." />
+      <PageHeader title="Leaderboard" subtitle="Weeks run Monday to Sunday (IST). Saturday meetings are worth 250 points, Monday meetings 150. Hosts can be left off the board." />
       <Leaderboard meId={viewer.member?.id} stats={stats} />
     </div>
   );

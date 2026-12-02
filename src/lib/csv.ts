@@ -1,4 +1,5 @@
 import Papa from "papaparse";
+import { nameFromEmail } from "./hub";
 
 export interface ImportRow {
   full_name: string;
@@ -21,11 +22,10 @@ export function parseMemberCsv(text: string, existingEmails: Set<string>): Impor
   const parsed = Papa.parse<Record<string, string>>(text.trim(), { header: true, skipEmptyLines: true });
   const seen = new Set<string>();
   return parsed.data.map((r) => {
-    const full_name = pick(r, ["fullname", "name", "membername"]);
     const email = pick(r, ["email", "emailid", "emailaddress", "mail"]).toLowerCase();
+    const full_name = pick(r, ["fullname", "name", "membername"]) || (email.includes("@") ? nameFromEmail(email) : "");
     const phone = pick(r, ["phone", "phonenumber", "mobile", "mobilenumber", "phoneno", "whatsapp"]);
     if (!/^\S+@\S+\.\S+$/.test(email)) return { full_name, email, phone, status: "invalid", reason: "Missing or invalid email" };
-    if (!full_name) return { full_name, email, phone, status: "invalid", reason: "Missing name" };
     if (seen.has(email)) return { full_name, email, phone, status: "duplicate", reason: "Repeated in this file" };
     seen.add(email);
     return { full_name, email, phone, status: existingEmails.has(email) ? "update" : "new" };

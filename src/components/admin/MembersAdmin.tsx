@@ -2,7 +2,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Download, FileUp, Loader2, Pencil, Plus, Search, UserCheck, UserX, X } from "lucide-react";
+import { Download, FileUp, Loader2, Pencil, Plus, Search, Trophy, UserCheck, UserX, X } from "lucide-react";
 import clsx from "clsx";
 import { createClient } from "@/lib/supabase/client";
 import { parseMemberCsv, toCsv, type ImportRow } from "@/lib/csv";
@@ -40,6 +40,13 @@ export function MembersAdmin({ members }: { members: Row[] }) {
     const { error } = await createClient().from("members").update({ is_active: !m.is_active }).eq("id", m.id);
     if (error) return toast.error(error.message);
     toast.success(m.is_active ? `${m.full_name} deactivated. They can no longer sign in or appear on the board.` : `${m.full_name} reactivated`);
+    router.refresh();
+  }
+
+  async function toggleBoard(m: Member) {
+    const { error } = await createClient().from("members").update({ on_leaderboard: !m.on_leaderboard }).eq("id", m.id);
+    if (error) return toast.error(error.message);
+    toast.success(m.on_leaderboard ? `${m.full_name} is hidden from the leaderboard.` : `${m.full_name} is back on the leaderboard.`);
     router.refresh();
   }
 
@@ -125,7 +132,7 @@ export function MembersAdmin({ members }: { members: Row[] }) {
               </tbody>
             </table>
           </div>
-          <div className="border-t border-slate-100 bg-slate-50 px-5 py-2 text-xs text-slate-500">Expected columns: name, email, phone. Existing emails are updated; nobody is deleted.</div>
+          <div className="border-t border-slate-100 bg-slate-50 px-5 py-2 text-xs text-slate-500">Columns: email (required), name and phone (optional). Without a name, one is guessed from the email and members can fix it themselves. Existing emails are updated; nobody is deleted.</div>
         </div>
       )}
 
@@ -150,7 +157,7 @@ export function MembersAdmin({ members }: { members: Row[] }) {
                     <div className="flex items-center gap-3">
                       <Avatar name={m.full_name} size="sm" />
                       <div>
-                        <div className="font-medium text-navy-900">{m.full_name} {!m.is_active && <span className="pill ml-1 bg-slate-100 text-slate-500">inactive</span>}</div>
+                        <div className="font-medium text-navy-900">{m.full_name} {!m.is_active && <span className="pill ml-1 bg-slate-100 text-slate-500">inactive</span>}{!m.on_leaderboard && <span className="pill ml-1 bg-navy-900/5 text-navy-800">not ranked</span>}</div>
                         <div className="text-xs text-slate-500">{m.email}{m.user_id ? "" : " · never signed in"}</div>
                       </div>
                     </div>
@@ -161,6 +168,7 @@ export function MembersAdmin({ members }: { members: Row[] }) {
                   <td className="td text-right font-semibold text-navy-900">{m.total_points.toLocaleString("en-IN")}</td>
                   <td className="td whitespace-nowrap text-right">
                     <button onClick={() => setEditing(m)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-navy-900" title="Edit"><Pencil size={16} /></button>
+                    <button onClick={() => toggleBoard(m)} className={clsx("rounded-lg p-2 hover:bg-slate-100", m.on_leaderboard ? "text-gold-600" : "text-slate-300")} title={m.on_leaderboard ? "Hide from leaderboard" : "Show on leaderboard"}><Trophy size={16} /></button>
                     <button onClick={() => toggleActive(m)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-navy-900" title={m.is_active ? "Deactivate" : "Reactivate"}>{m.is_active ? <UserX size={16} /> : <UserCheck size={16} />}</button>
                   </td>
                 </tr>

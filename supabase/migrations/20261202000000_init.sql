@@ -17,6 +17,7 @@ create table public.members (
   email text not null unique,
   phone text,
   is_active boolean not null default true,
+  on_leaderboard boolean not null default true,  -- false for hosts/admins who shouldn't compete
   joined_at timestamptz not null default now(),
   user_id uuid unique references auth.users(id) on delete set null,
   constraint members_email_lower check (email = lower(email))
@@ -315,7 +316,7 @@ begin
     left join public.attendance a on a.member_id = m.id
       and exists (select 1 from public.sessions s where s.id = a.session_id
         and (p_from is null or s.starts_at >= p_from) and (p_to is null or s.starts_at < p_to))
-    where m.is_active
+    where m.is_active and m.on_leaderboard
     group by m.id, m.full_name
   )
   select agg.id, agg.full_name, agg.n, agg.pts, agg.first_in,
@@ -379,14 +380,26 @@ begin
   end loop;
 end $$;
 
+-- Members set their own display name (the member list may only have emails).
+create or replace function public.update_my_name(p_name text)
+returns void language plpgsql security definer set search_path = public as $$
+declare v text := trim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
+begin
+  if public.current_member_id() is null then raise exception 'Only active members can change their name.'; end if;
+  if length(v) < 2 or length(v) > 60 then raise exception 'Name must be 2 to 60 characters.'; end if;
+  update public.members set full_name = v where id = public.current_member_id();
+end $$;
+
 -- Function privileges
 revoke all on function public.check_in(text), public.admin_session_code(uuid), public.regenerate_session_code(uuid),
   public.admin_mark_attendance(uuid, uuid), public.session_checkins(uuid), public.session_checkin_count(uuid),
-  public.leaderboard(timestamptz, timestamptz), public.member_stats(), public.claim_membership()
+  public.leaderboard(timestamptz, timestamptz), public.member_stats(), public.claim_membership(),
+  public.update_my_name(text)
   from public, anon;
 grant execute on function public.check_in(text), public.admin_session_code(uuid), public.regenerate_session_code(uuid),
   public.admin_mark_attendance(uuid, uuid), public.session_checkins(uuid), public.session_checkin_count(uuid),
-  public.leaderboard(timestamptz, timestamptz), public.member_stats(), public.claim_membership()
+  public.leaderboard(timestamptz, timestamptz), public.member_stats(), public.claim_membership(),
+  public.update_my_name(text)
   to authenticated;
 grant execute on function public.is_registered_email(text) to anon, authenticated;
 

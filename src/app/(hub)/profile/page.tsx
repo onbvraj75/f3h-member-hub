@@ -7,6 +7,7 @@ import { formatDate } from "@/lib/time";
 import { Avatar } from "@/components/ui/Avatar";
 import { BadgeChip } from "@/components/ui/BadgeChip";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { NameForm } from "@/components/hub/NameForm";
 
 const ALL_BADGES = [
   { label: "Perfect Week", hint: "Attend both the Saturday and Monday meeting in one week." },
@@ -39,7 +40,13 @@ export default async function ProfilePage() {
             {m?.phone && <div className="flex items-center gap-3 text-slate-600"><Phone size={16} className="text-slate-400" />{m.phone}</div>}
             {m && <div className="flex items-center gap-3 text-slate-600"><CalendarDays size={16} className="text-slate-400" />Member since {formatDate(m.joined_at)}</div>}
           </dl>
-          <p className="mt-6 text-xs text-slate-400">To change your details, contact the F3H admin.</p>
+          {m && (
+            <div className="mt-6 border-t border-slate-100 pt-5 text-left">
+              <label className="label">Display name</label>
+              <NameForm current={m.full_name} />
+            </div>
+          )}
+          <p className="mt-4 text-xs text-slate-400">To change your email or phone, contact the F3H admin.</p>
         </div>
 
         <div className="space-y-6 lg:col-span-2">

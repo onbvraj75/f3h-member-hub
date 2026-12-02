@@ -60,3 +60,15 @@ export const SESSION_LABEL: Record<Session["session_type"], string> = {
   monday: "Monday meeting",
   special: "Special session",
 };
+
+/** Readable placeholder name from an email, e.g. "now.madhu@x.com" -> "Now Madhu". */
+export function nameFromEmail(email: string) {
+  const local = (email.split("@")[0] ?? "").replace(/[0-9]+/g, " ").replace(/[._\-+]+/g, " ").trim();
+  const name = local.split(/\s+/).filter(Boolean).map((w) => w[0]!.toUpperCase() + w.slice(1).toLowerCase()).join(" ");
+  return name || email;
+}
+
+/** True while a member still has the placeholder name generated from their email. */
+export function needsName(fullName: string, email: string) {
+  return fullName.trim().toLowerCase() === nameFromEmail(email).toLowerCase() || fullName.includes("@");
+}

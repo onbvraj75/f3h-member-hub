@@ -77,7 +77,7 @@ For deeper integration later (single sign-on into child apps), the child app can
 
 ## Changing meeting times
 
-The "Create this Saturday/Monday meeting" buttons use the times in `src/lib/config.ts` (IST). Currently Saturday 7:00 PM for 90 minutes and Monday 8:00 PM for 60 minutes.
+The "Create this Saturday/Monday meeting" buttons use the times in `src/lib/config.ts` (IST). Currently "F3H Mission" on Saturday at 8:00 PM (90 minutes) and "Inner Circle Master Mind" on Monday at 9:00 PM (60 minutes).
 
 ## Development
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { badgesFor, featuredSession, sessionPhase, initials, attendanceRate } from "./hub";
+import { badgesFor, featuredSession, sessionPhase, initials, attendanceRate, nameFromEmail, needsName } from "./hub";
 import type { Session } from "./types";
 
 const mk = (id: string, startMin: number): Session => {
@@ -37,5 +37,13 @@ describe("badges and helpers", () => {
     expect(initials("asha  rao kumar")).toBe("AR");
     expect(attendanceRate(base)).toBe(90);
     expect(attendanceRate({ ...base, total_sessions: 0 })).toBe(0);
+  });
+});
+
+describe("placeholder names", () => {
+  it("builds and detects them", () => {
+    expect(nameFromEmail("duggirala.prabhakar@gmail.com")).toBe("Duggirala Prabhakar");
+    expect(needsName("Duggirala Prabhakar", "duggirala.prabhakar@gmail.com")).toBe(true);
+    expect(needsName("D. Prabhakar", "duggirala.prabhakar@gmail.com")).toBe(false);
   });
 });

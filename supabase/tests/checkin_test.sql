@@ -52,3 +52,12 @@ set role anon;
 select public.is_registered_email('ASHA@example.com'), public.is_registered_email('nobody@x.com');
 select count(*) from public.members;
 select public.leaderboard();
+
+reset role;
+\echo '--- admin off leaderboard; member renames self'
+update public.members set on_leaderboard = false where email = 'admin@example.com';
+set role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+select public.update_my_name('  Vikram   Nair ');
+select public.update_my_name('x');
+select full_name, points, rank from public.leaderboard();

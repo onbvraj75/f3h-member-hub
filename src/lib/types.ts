@@ -7,6 +7,7 @@ export interface Member {
   email: string;
   phone: string | null;
   is_active: boolean;
+  on_leaderboard: boolean;
   joined_at: string;
   user_id: string | null;
 }
