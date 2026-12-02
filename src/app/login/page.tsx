@@ -24,7 +24,8 @@ export default function LoginPage() {
     const { data: registered, error: checkErr } = await supabase.rpc("is_registered_email", { p_email: clean });
     if (checkErr) {
       setBusy(false);
-      return setError("We couldn't reach the server. Please try again.");
+      console.error("is_registered_email failed", checkErr);
+      return setError(`We couldn't reach the server. Please try again. (${checkErr.message || checkErr.code || "unknown error"})`);
     }
     if (!registered) {
       setBusy(false);
