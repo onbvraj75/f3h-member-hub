@@ -1,3 +1,109 @@
 # F3H Member Hub
 
-Member dashboard for the F3H community: email sign-in, meeting attendance points and a weekly leaderboard.
+The member dashboard for the F3H community. Members sign in with their email, mark attendance at the Saturday and Monday meetings, earn points, and compete on a weekly leaderboard. It is also the home for future F3H apps.
+
+**Stack:** Next.js 15 (App Router, TypeScript, Tailwind CSS) + Supabase (Postgres, email sign-in, row-level security).
+
+## What members get
+
+| Screen | What it does |
+| --- | --- |
+| **Sign in** | Email plus a 6-digit code sent to that email. No passwords. Only emails on the member list can sign in. |
+| **Dashboard** | Next meeting with countdown, this week's points and rank, all-time points, attendance rate, streak, top 5 this week, apps. |
+| **Attendance** | Live check-in card: enter the meeting code during the check-in window. History, streak and rate. |
+| **Leaderboard** | Weekly (Monday to Sunday, IST) with a week picker, this month, and all time. Podium, rank changes vs the previous period, badges. |
+| **Apps** | The F3H app library. Apps open in a new tab or inside the hub. |
+| **Profile** | Details, totals and badges. |
+
+Admins also get:
+
+| Screen | What it does |
+| --- | --- |
+| **Meetings** | One-click "Create this Saturday's / Monday's meeting", custom meetings, delete. |
+| **Meeting detail** | Reveal or rotate the check-in code, open the full-screen **presenter view** to share on screen, see who checked in, add or remove attendance by hand. |
+| **Members** | Search, add, edit, deactivate. **Import a CSV** (name, email, phone) with a preview step and duplicate detection. Export members with points. |
+| **App registry** | Add your other apps (URL, icon, category, open in new tab or inside the hub, live or coming soon), reorder, hide. |
+
+## Points and rules
+
+- Saturday meeting: **250 points**. Monday meeting: **150 points**. Special sessions: any value you set.
+- **Check-in rule:** a member can mark attendance only by entering the meeting's 6-character code, and only from 10 minutes before the start until 30 minutes after. One check-in per member per meeting. All of this is enforced in the database (`check_in` function), not in the browser, and members can never read the code through the API.
+- Badges: **Perfect Week** (both meetings in a week), **Streak 4 / 8 / 12** (meetings in a row), **Early Bird** (checked in before the start).
+- Ties on the leaderboard go to whoever checked in first.
+
+## Set up (about 15 minutes)
+
+### 1. Create a Supabase project
+
+1. Create a free project at [supabase.com](https://supabase.com). Pick the Mumbai region (`ap-south-1`) for members in India.
+2. In **SQL Editor**, paste and run `supabase/migrations/20261202000000_init.sql`.
+   (Or, with the Supabase CLI: `supabase link --project-ref <ref>` then `supabase db push`.)
+3. **Authentication → Sign In / Providers → Email**: keep Email enabled and leave "Allow new users to sign up" **on**. A member's account is created on their first sign-in, and the database rejects any email that is not on the member list.
+4. **Authentication → Email Templates → Magic Link**: replace the body with the contents of `supabase/templates/otp.html` (it shows the 6-digit `{{ .Token }}`). Do the same for **Confirm signup**.
+5. **Authentication → URL Configuration**: set Site URL to where you deploy the app.
+6. For real use, set up custom SMTP under **Project Settings → Authentication → SMTP** (for example with Resend or Gmail). Supabase's built-in mailer only sends a few emails an hour.
+
+### 2. Run the app
+
+```bash
+cp .env.example .env.local   # fill in URL and anon key from Supabase → Project Settings → API
+npm install
+npm run dev                  # http://localhost:3000
+```
+
+### 3. Make yourself the admin
+
+1. Add yourself to the member list (SQL Editor):
+   ```sql
+   insert into public.members (full_name, email, phone) values ('Your Name', 'you@example.com', '');
+   ```
+2. Sign in once on the app with that email.
+3. Grant admin:
+   ```sql
+   insert into public.user_roles (user_id, role)
+   select user_id, 'admin' from public.members where email = 'you@example.com';
+   ```
+4. Refresh. The **Admin** section appears in the sidebar. Import the rest of the members from **Admin → Members → Import CSV**.
+
+### 4. Deploy
+
+Deploy to [Vercel](https://vercel.com) (import the GitHub repo, add the two `NEXT_PUBLIC_SUPABASE_*` environment variables). Then update the Supabase Site URL.
+
+## Adding future apps
+
+Go to **Admin → App registry**, edit the app, paste its URL, choose "In a new tab" or "Inside the hub", and set it **Live**. Five existing apps are pre-listed as "Coming soon". If an app shows blank inside the hub, its host blocks framing: switch it to "In a new tab".
+
+For deeper integration later (single sign-on into child apps), the child app can verify the member's Supabase session. That's a follow-up.
+
+## Changing meeting times
+
+The "Create this Saturday/Monday meeting" buttons use the times in `src/lib/config.ts` (IST). Currently Saturday 7:00 PM for 90 minutes and Monday 8:00 PM for 60 minutes.
+
+## Development
+
+```bash
+npm test             # unit tests (IST week maths, badges, CSV parsing)
+npm run typecheck
+npm run build
+
+# Database tests on plain Postgres (no Supabase needed):
+psql -d <scratch db> -f supabase/tests/stub_supabase.sql -f supabase/migrations/20261202000000_init.sql
+psql -d <scratch db> -f supabase/tests/checkin_test.sql
+
+# Full local stack (Docker):
+npx supabase start   # then use the printed API URL and anon key in .env.local
+                     # sign-in emails appear in Mailpit at http://127.0.0.1:54324
+```
+
+## Project layout
+
+```
+src/app/login                 sign-in
+src/app/(hub)/...             member screens (dashboard, attendance, leaderboard, apps, profile)
+src/app/(hub)/admin/...       admin screens
+src/app/present/[id]          full-screen check-in code for the meeting host
+src/components                UI, shell, hub and admin components
+src/lib                       Supabase clients, queries, IST time helpers, badges, CSV
+supabase/migrations           database schema, security rules and functions
+supabase/tests                SQL behaviour tests
+```
