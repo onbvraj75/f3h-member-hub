@@ -1,3 +1,4 @@
+import { SUPABASE_KEY, SUPABASE_URL } from "./env";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 
 type CookieToSet = { name: string; value: string; options: CookieOptions };
@@ -9,8 +10,8 @@ export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   // Without these the app can't reach Supabase. Show a setup page instead of crashing.
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const url = SUPABASE_URL;
+  const key = SUPABASE_KEY;
   if (!url || !key || !/^https?:\/\//.test(url)) {
     if (request.nextUrl.pathname === "/setup-needed") return response;
     const to = request.nextUrl.clone();
