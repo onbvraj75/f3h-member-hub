@@ -11,7 +11,7 @@ const CONCURRENCY = 8; // parallel Yahoo requests, to stay clear of rate limits 
 
 export type Series = { closes: number[]; highs: number[]; volumes: number[]; timestamps: number[]; price: number | null };
 
-export type SectorPerf = { id: string; name: string; weekChange: number; last: number | null };
+export type SectorPerf = { id: string; name: string; weekChange: number; last: number | null; approx?: boolean };
 
 export type StockRow = {
   symbol: string;
@@ -97,15 +97,26 @@ export async function constituents(sector: Sector): Promise<string[]> {
   return sector.stocks;
 }
 
+/** Average 1-week change of a list of stocks (used when Yahoo has no feed for the sector index). */
+async function averageWeekChange(symbols: string[]): Promise<number | null> {
+  const changes = await mapLimit(symbols, CONCURRENCY, async (sym) => {
+    const s = await fetchSeries(`${sym}.NS`, "1mo");
+    return s ? pctChange(s.closes, 5) : null;
+  });
+  const ok = changes.filter((c): c is number => c !== null);
+  return ok.length ? ok.reduce((a, b) => a + b, 0) / ok.length : null;
+}
+
 /** All sectors ranked by their index's change over the last 5 trading sessions, best first. */
 export async function rankSectors(): Promise<SectorPerf[]> {
-  const rows = await Promise.all(
-    SECTORS.map(async (s) => {
-      const series = await fetchSeries(s.index, "1mo");
-      const weekChange = series ? pctChange(series.closes, 5) : null;
-      return weekChange === null ? null : { id: s.id, name: s.name, weekChange, last: series!.price };
-    }),
-  );
+  const rows = await mapLimit(SECTORS, 4, async (s): Promise<SectorPerf | null> => {
+    const series = s.index ? await fetchSeries(s.index, "1mo") : null;
+    const indexChange = series ? pctChange(series.closes, 5) : null;
+    if (indexChange !== null) return { id: s.id, name: s.name, weekChange: indexChange, last: series!.price };
+    // No index feed: fall back to the average move of the sector's stocks.
+    const avg = await averageWeekChange(s.stocks);
+    return avg === null ? null : { id: s.id, name: s.name, weekChange: avg, last: null, approx: true };
+  });
   return rows.filter((r): r is SectorPerf => r !== null).sort((a, b) => b.weekChange - a.weekChange);
 }
 

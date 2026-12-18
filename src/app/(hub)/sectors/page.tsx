@@ -18,7 +18,7 @@ export default async function SectorsPage() {
     <div>
       <PageHeader
         title="Sector breakouts"
-        subtitle="The 5 strongest NSE sectors of the week (by index change over the last 5 trading sessions). Pick one to scan every stock in its Nifty index for breakouts."
+        subtitle="The 5 strongest of 20 NSE sectors this week (by index change over the last 5 trading sessions). Pick one to scan every stock in its Nifty index for breakouts."
       />
       {ranked.length === 0 && !othersPerf ? (
         <div className="card p-8 text-center text-sm text-slate-500">Market data is unavailable right now. Please try again in a few minutes.</div>
