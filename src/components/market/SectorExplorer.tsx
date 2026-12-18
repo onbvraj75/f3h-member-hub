@@ -35,7 +35,8 @@ function EmaCell({ ema, price }: { ema: number | null; price: number }) {
 
 type Loaded = { stocks: StockRow[]; asOf: string } | { error: string };
 
-export function SectorExplorer({ sectors }: { sectors: SectorPerf[] }) {
+export function SectorExplorer({ sectors: top, extra }: { sectors: SectorPerf[]; extra?: SectorPerf | null }) {
+  const sectors = extra ? [...top, extra] : top;
   const [selected, setSelected] = useState(sectors[0]?.id);
   const [cache, setCache] = useState<Record<string, Loaded>>({});
   const current = selected ? cache[selected] : undefined;
@@ -63,9 +64,11 @@ export function SectorExplorer({ sectors }: { sectors: SectorPerf[] }) {
       <div className="flex flex-col gap-2">
         {sectors.map((s, i) => {
           const active = s.id === selected;
+          const isExtra = s.id === extra?.id;
           return (
+            <div key={s.id} className="contents">
+            {isExtra && <div className="mt-3 px-1 text-[11px] font-semibold uppercase tracking-widest text-slate-400">Admin picks</div>}
             <button
-              key={s.id}
               onClick={() => setSelected(s.id)}
               className={clsx(
                 "flex items-center gap-3 rounded-2xl border px-4 py-3.5 text-left transition",
@@ -73,16 +76,17 @@ export function SectorExplorer({ sectors }: { sectors: SectorPerf[] }) {
               )}
             >
               <span className={clsx("grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold", active ? "bg-gold-500 text-navy-950" : "bg-slate-100 text-slate-500")}>
-                {i + 1}
+                {isExtra ? "★" : i + 1}
               </span>
               <span className="flex-1">
                 <span className={clsx("block text-sm font-semibold", active ? "text-white" : "text-navy-900")}>{s.name}</span>
-                <span className={clsx("text-xs", active ? "text-slate-300" : "text-slate-500")}>Week</span>
+                <span className={clsx("text-xs", active ? "text-slate-300" : "text-slate-500")}>{isExtra ? "Week, average" : "Week"}</span>
               </span>
               <span className={clsx("text-sm font-bold tabular-nums", s.weekChange >= 0 ? (active ? "text-emerald-300" : "text-emerald-600") : active ? "text-rose-300" : "text-rose-600")}>
                 {pct(s.weekChange)}
               </span>
             </button>
+            </div>
           );
         })}
       </div>
@@ -90,7 +94,7 @@ export function SectorExplorer({ sectors }: { sectors: SectorPerf[] }) {
       <div className="card overflow-hidden">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
           <div>
-            <h2 className="font-semibold text-navy-900">Top 5 stocks in {sectorName}</h2>
+            <h2 className="font-semibold text-navy-900">{selected === extra?.id ? `${sectorName}: stocks picked by the admin` : `Top 5 stocks in ${sectorName}`}</h2>
             <p className="text-xs text-slate-500">Ranked by change over the last 5 trading sessions</p>
           </div>
           {current && "asOf" in current && (

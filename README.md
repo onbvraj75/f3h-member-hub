@@ -87,8 +87,8 @@ npm run typecheck
 npm run build
 
 # Database tests on plain Postgres (no Supabase needed):
-psql -d <scratch db> -f supabase/tests/stub_supabase.sql -f supabase/migrations/20261202000000_init.sql
-psql -d <scratch db> -f supabase/tests/checkin_test.sql
+psql -d <scratch db> -f supabase/tests/stub_supabase.sql -f supabase/migrations/20261202000000_init.sql -f supabase/migrations/20261218000000_others_sector.sql
+psql -d <scratch db> -f supabase/tests/checkin_test.sql -f supabase/tests/others_sector_test.sql
 
 # Full local stack (Docker):
 npx supabase start   # then use the printed API URL and anon key in .env.local

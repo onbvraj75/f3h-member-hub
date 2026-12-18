@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { sectorById } from "@/lib/market/sectors";
 import { topStocks } from "@/lib/market/data";
+import { OTHERS_ID, loadOthersSector } from "@/lib/market/custom";
 
 // Signed-in only: the middleware redirects anyone without a session to /login.
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const sector = sectorById(id);
+  const sector = id === OTHERS_ID ? await loadOthersSector() : sectorById(id);
   if (!sector) return NextResponse.json({ error: "Unknown sector" }, { status: 404 });
   const stocks = await topStocks(sector);
   if (stocks.length === 0) return NextResponse.json({ error: "Market data is unavailable right now. Try again in a few minutes." }, { status: 502 });
