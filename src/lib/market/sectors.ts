@@ -6,7 +6,7 @@
 export type Sector = {
   id: string;
   name: string;
-  index: string; // Yahoo symbol of the NSE sectoral index
+  index: string; // Yahoo symbol of the NSE sectoral index ("" if Yahoo has none: ranked by its stocks' average)
   niftyCsv?: string; // constituent file name on niftyindices.com
   stocks: string[]; // fallback constituents (NSE symbols)
 };
@@ -55,6 +55,42 @@ export const SECTORS: Sector[] = [
   {
     id: "media", name: "Nifty Media", index: "^CNXMEDIA", niftyCsv: "ind_niftymedialist.csv",
     stocks: ["DISHTV", "HATHWAY", "NAZARA", "NETWORK18", "PVRINOX", "SAREGAMA", "SUNTV", "TIPSMUSIC", "TV18BRDCST", "ZEEL"],
+  },
+  {
+    id: "pvtbank", name: "Nifty Private Bank", index: "NIFTY_PVT_BANK.NS", niftyCsv: "ind_nifty_privatebanklist.csv",
+    stocks: ["AXISBANK", "BANDHANBNK", "CUB", "FEDERALBNK", "HDFCBANK", "ICICIBANK", "IDFCFIRSTB", "INDUSINDBK", "KOTAKBANK", "RBLBANK", "YESBANK"],
+  },
+  {
+    id: "oilgas", name: "Nifty Oil & Gas", index: "NIFTY_OIL_AND_GAS.NS", niftyCsv: "ind_niftyoilgaslist.csv",
+    stocks: ["AEGISLOG", "ATGL", "BPCL", "CASTROLIND", "GAIL", "GSPL", "GUJGASLTD", "HINDPETRO", "IGL", "IOC", "MGL", "OIL", "ONGC", "PETRONET", "RELIANCE"],
+  },
+  {
+    id: "healthcare", name: "Nifty Healthcare", index: "NIFTY_HEALTHCARE.NS", niftyCsv: "ind_niftyhealthcarelist.csv",
+    stocks: ["ABBOTINDIA", "ALKEM", "APOLLOHOSP", "AUROPHARMA", "BIOCON", "CIPLA", "DIVISLAB", "DRREDDY", "FORTIS", "GLAND", "GLENMARK", "IPCALAB", "LAURUSLABS", "LUPIN", "MANKIND", "MAXHEALTH", "SUNPHARMA", "SYNGENE", "TORNTPHARM", "ZYDUSLIFE"],
+  },
+  {
+    id: "consdur", name: "Nifty Consumer Durables", index: "NIFTY_CONSR_DURBL.NS", niftyCsv: "ind_niftyconsumerdurableslist.csv",
+    stocks: ["AMBER", "BATAINDIA", "BLUESTARCO", "CENTURYPLY", "CERA", "CROMPTON", "DIXON", "HAVELLS", "KAJARIACER", "KALYANKJIL", "PGEL", "TITAN", "VGUARD", "VOLTAS", "WHIRLPOOL"],
+  },
+  {
+    id: "chemicals", name: "Nifty Chemicals", index: "", niftyCsv: "ind_niftychemicals_list.csv",
+    stocks: ["AARTIIND", "ATUL", "BAYERCROP", "CHAMBLFERT", "CLEAN", "COROMANDEL", "DEEPAKNTR", "FLUOROCHEM", "GNFC", "GODREJIND", "LINDEINDIA", "NAVINFLUOR", "PIDILITIND", "PIIND", "SOLARINDS", "SRF", "SUMICHEM", "TATACHEM", "UPL", "VINATIORGA"],
+  },
+  {
+    id: "capmkt", name: "Nifty Capital Markets", index: "", niftyCsv: "ind_niftycapitalmarkets_list.csv",
+    stocks: ["360ONE", "ANANDRATHI", "ANGELONE", "BSE", "CAMS", "CDSL", "CRISIL", "HDFCAMC", "IEX", "KFINTECH", "MCX", "MOTILALOFS", "NAM-INDIA", "NUVAMA", "UTIAMC"],
+  },
+  {
+    id: "defence", name: "Nifty India Defence", index: "", niftyCsv: "ind_niftyindiadefence_list.csv",
+    stocks: ["ASTRAMICRO", "BDL", "BEL", "BEML", "BHARATFORG", "COCHINSHIP", "CYIENTDLM", "DATAPATTNS", "GRSE", "HAL", "MAZDOCK", "MIDHANI", "PARAS", "SOLARINDS", "ZENTEC"],
+  },
+  {
+    id: "infra", name: "Nifty Infrastructure", index: "^CNXINFRA", niftyCsv: "ind_niftyinfralist.csv",
+    stocks: ["ACC", "ADANIGREEN", "ADANIPORTS", "AMBUJACEM", "APOLLOHOSP", "BHARTIARTL", "BPCL", "CONCOR", "DLF", "GAIL", "GODREJPROP", "GRASIM", "HINDPETRO", "INDHOTEL", "INDUSTOWER", "IOC", "IRCTC", "JSWENERGY", "LODHA", "LT", "MAXHEALTH", "NHPC", "NTPC", "ONGC", "POWERGRID", "RELIANCE", "SHREECEM", "TATAPOWER", "TORNTPOWER", "ULTRACEMCO"],
+  },
+  {
+    id: "finexbank", name: "Nifty Financial Services Ex-Bank", index: "", niftyCsv: "ind_niftyfinancialservicesexbank_list.csv",
+    stocks: ["BAJAJFINSV", "BAJAJHLDNG", "BAJFINANCE", "BSE", "CDSL", "CHOLAFIN", "HDFCAMC", "HDFCLIFE", "ICICIGI", "ICICIPRULI", "JIOFIN", "LICHSGFIN", "LICI", "MCX", "MUTHOOTFIN", "PFC", "RECLTD", "SBICARD", "SBILIFE", "SHRIRAMFIN"],
   },
 ];
 
