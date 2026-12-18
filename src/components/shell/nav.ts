@@ -1,4 +1,4 @@
-import { CalendarCheck, LayoutDashboard, LayoutGrid, Trophy, UserRound, CalendarClock, Users, Boxes, TrendingUp } from "lucide-react";
+import { CalendarCheck, LayoutDashboard, LayoutGrid, Trophy, UserRound, CalendarClock, Users, Boxes, TrendingUp, ListPlus } from "lucide-react";
 
 export const MEMBER_NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -13,4 +13,5 @@ export const ADMIN_NAV = [
   { href: "/admin/sessions", label: "Meetings", icon: CalendarClock },
   { href: "/admin/members", label: "Members", icon: Users },
   { href: "/admin/apps", label: "App registry", icon: Boxes },
+  { href: "/admin/others-sector", label: "Others sector", icon: ListPlus },
 ];
