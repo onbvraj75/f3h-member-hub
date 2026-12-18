@@ -78,6 +78,7 @@ Each member gets a private **Journal** (sidebar) to log BUY, SELL, Opening balan
 - A sell can never exceed the shares held on that date; the API checks this on every add, edit and delete.
 - Taxes, charges, dividends, rights, buybacks, mergers and transfers are not in Phase 1.
 - **Privacy**: row-level security limits every journal row to its owner. Admins see only anonymous totals (Admin → Journal totals). Members can opt in to show their overall % return on the Leaderboard; only name and % are shared.
+- **Import** (Journal → Import): Zerodha tradebook, Groww order history and ICICI Direct transaction statement (CSV or .xlsx). Columns are found by name, part-fills are combined, broker codes and ISINs are matched to NSE symbols using NSE's equity list, trades already in the portfolio are skipped, and every trade is reviewed before saving.
 - **Set up**: run `supabase/migrations/20261218100000_trading_journal.sql` in Supabase's SQL Editor.
 
 ## Investor habits

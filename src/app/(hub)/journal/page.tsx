@@ -38,7 +38,10 @@ export default async function JournalOverview({ searchParams }: { searchParams: 
           <p className="max-w-md text-sm text-slate-500">
             Add the stocks you already hold as an <b>Opening balance</b> (quantity and average price), then log each new Buy and Sell as you trade.
           </p>
-          <Link href={withP("/journal/new?type=OPENING", selected)} className="btn-gold mt-2">Add your first holding</Link>
+          <div className="mt-2 flex flex-wrap justify-center gap-2">
+            <Link href={withP("/journal/new?type=OPENING", selected)} className="btn-gold">Add your first holding</Link>
+            <Link href={withP("/journal/import", selected)} className="btn-ghost">Import from Zerodha, Groww or ICICI Direct</Link>
+          </div>
         </div>
       </JournalShell>
     );

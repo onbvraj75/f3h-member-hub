@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, Settings2 } from "lucide-react";
+import { FileUp, Plus, Settings2 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { PortfolioSwitcher } from "./PortfolioSwitcher";
 import { JournalTabs } from "./JournalTabs";
@@ -20,6 +20,9 @@ export function JournalShell({
             <PortfolioSwitcher portfolios={portfolios} selected={selected} />
             <Link href={withP("/journal/portfolios", selected)} className="btn-ghost" title="Manage portfolios">
               <Settings2 size={16} /> <span className="hidden sm:inline">Portfolios</span>
+            </Link>
+            <Link href={withP("/journal/import", selected)} className="btn-ghost">
+              <FileUp size={16} /> Import
             </Link>
             <Link href={withP("/journal/new", selected)} className="btn-gold">
               <Plus size={16} /> Add entry
