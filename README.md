@@ -81,6 +81,18 @@ Each member gets a private **Journal** (sidebar) to log BUY, SELL, Opening balan
 - **Import** (Journal → Import): Zerodha tradebook, Groww order history and ICICI Direct transaction statement (CSV or .xlsx). Columns are found by name, part-fills are combined, broker codes and ISINs are matched to NSE symbols using NSE's equity list, trades already in the portfolio are skipped, and every trade is reviewed before saving.
 - **Set up**: run `supabase/migrations/20261218100000_trading_journal.sql` in Supabase's SQL Editor.
 
+## Investor habits
+
+Members open **Habits** to build good investing habits and write a weekly learning.
+
+- **5 daily habits** ticked on market days (Mon–Fri): followed my plan (no impulse trades), logged today's trades, 20 minutes of learning, respected my risk rules, checked prices at most twice. 4 pts each (up to 100 a week).
+- **3 weekly habits**: portfolio review, studied one company in depth, invested savings as planned. 20 pts each (up to 60).
+- **Weekly learning**: biggest learning, a mistake made or avoided, one thing to do next week. 40 pts. Next week's page reminds the member what they said they would do.
+- Score out of 200 with a level (Getting started, Building habits, On track, Disciplined investor), a streak of weeks at 120+ pts, an 8-week chart and a "focus habit" (the weakest habit over the last 4 weeks).
+- Members can fill in this week and last week only; future days are locked. Habits and points are set in `src/lib/habits/config.ts` (keep the keys in step with `public.habit_kind()` in the SQL).
+- **Privacy**: ticks and learnings are private. Other members see only weekly habit points on the Habit board, and learnings the author chose to share on the Learnings wall.
+- **Set up**: run `supabase/migrations/20261218200000_habit_tracker.sql` in Supabase's SQL Editor.
+
 ## Adding future apps
 
 Go to **Admin → App registry**, edit the app, paste its URL, choose "In a new tab" or "Inside the hub", and set it **Live**. Five existing apps are pre-listed as "Coming soon". If an app shows blank inside the hub, its host blocks framing: switch it to "In a new tab".
@@ -99,8 +111,8 @@ npm run typecheck
 npm run build
 
 # Database tests on plain Postgres (no Supabase needed):
-psql -d <scratch db> -f supabase/tests/stub_supabase.sql -f supabase/migrations/20261202000000_init.sql -f supabase/migrations/20261218000000_others_sector.sql -f supabase/migrations/20261218100000_trading_journal.sql
-psql -d <scratch db> -f supabase/tests/checkin_test.sql -f supabase/tests/others_sector_test.sql -f supabase/tests/journal_test.sql
+psql -d <scratch db> -f supabase/tests/stub_supabase.sql -f supabase/migrations/20261202000000_init.sql -f supabase/migrations/20261218000000_others_sector.sql -f supabase/migrations/20261218100000_trading_journal.sql -f supabase/migrations/20261218200000_habit_tracker.sql
+psql -d <scratch db> -f supabase/tests/checkin_test.sql -f supabase/tests/others_sector_test.sql -f supabase/tests/journal_test.sql -f supabase/tests/habits_test.sql
 
 # Full local stack (Docker):
 npx supabase start   # then use the printed API URL and anon key in .env.local

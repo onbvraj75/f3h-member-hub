@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LogOut, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -28,7 +29,7 @@ export function Topbar({ name, weekPoints }: { name: string; weekPoints: number 
             <span className="tabular-nums">{weekPoints.toLocaleString("en-IN")}</span>
             <span className="text-slate-400">pts this week</span>
           </div>
-          <Avatar name={name} size="sm" className="hidden sm:grid" />
+          <Link href="/profile" title="Profile"><Avatar name={name} size="sm" /></Link>
           <button onClick={logout} className="grid h-9 w-9 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-navy-900" title="Log out">
             <LogOut size={18} />
           </button>
