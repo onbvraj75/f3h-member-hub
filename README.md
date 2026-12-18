@@ -69,6 +69,17 @@ npm run dev                  # http://localhost:3000
 
 Deploy to [Vercel](https://vercel.com) (import the GitHub repo, add the two `NEXT_PUBLIC_SUPABASE_*` environment variables). Then update the Supabase Site URL.
 
+## Trading journal
+
+Each member gets a private **Journal** (sidebar) to log BUY, SELL, Opening balance, Bonus and Split entries for NSE and BSE stocks. The app rebuilds holdings from those entries and shows them by stock, sector and portfolio.
+
+- **Profit on sells uses FIFO**: the oldest shares still held are sold first. Each portfolio keeps its own FIFO order.
+- **Bonus and split** multiply the shares in every existing lot and divide its cost, so total cost and buy dates stay the same.
+- A sell can never exceed the shares held on that date; the API checks this on every add, edit and delete.
+- Taxes, charges, dividends, rights, buybacks, mergers and transfers are not in Phase 1.
+- **Privacy**: row-level security limits every journal row to its owner. Admins see only anonymous totals (Admin → Journal totals). Members can opt in to show their overall % return on the Leaderboard; only name and % are shared.
+- **Set up**: run `supabase/migrations/20261218100000_trading_journal.sql` in Supabase's SQL Editor.
+
 ## Adding future apps
 
 Go to **Admin → App registry**, edit the app, paste its URL, choose "In a new tab" or "Inside the hub", and set it **Live**. Five existing apps are pre-listed as "Coming soon". If an app shows blank inside the hub, its host blocks framing: switch it to "In a new tab".
@@ -87,8 +98,8 @@ npm run typecheck
 npm run build
 
 # Database tests on plain Postgres (no Supabase needed):
-psql -d <scratch db> -f supabase/tests/stub_supabase.sql -f supabase/migrations/20261202000000_init.sql -f supabase/migrations/20261218000000_others_sector.sql
-psql -d <scratch db> -f supabase/tests/checkin_test.sql -f supabase/tests/others_sector_test.sql
+psql -d <scratch db> -f supabase/tests/stub_supabase.sql -f supabase/migrations/20261202000000_init.sql -f supabase/migrations/20261218000000_others_sector.sql -f supabase/migrations/20261218100000_trading_journal.sql
+psql -d <scratch db> -f supabase/tests/checkin_test.sql -f supabase/tests/others_sector_test.sql -f supabase/tests/journal_test.sql
 
 # Full local stack (Docker):
 npx supabase start   # then use the printed API URL and anon key in .env.local
@@ -103,6 +114,7 @@ src/app/(hub)/...             member screens (dashboard, attendance, leaderboard
 src/app/(hub)/admin/...       admin screens
 src/app/present/[id]          full-screen check-in code for the meeting host
 src/components                UI, shell, hub and admin components
+src/lib/journal               trading journal maths (FIFO engine), entry rules, data loading
 src/lib                       Supabase clients, queries, IST time helpers, badges, CSV
 supabase/migrations           database schema, security rules and functions
 supabase/tests                SQL behaviour tests
