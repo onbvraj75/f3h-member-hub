@@ -176,3 +176,23 @@ function fixtureSeries(symbol: string, range: "1mo" | "2y") {
   }
   return { closes, highs, volumes, timestamps, price: p, name: symbol.replace(/\.NS$/, "") };
 }
+
+/** Latest price and previous close for one Yahoo ticker (e.g. "RELIANCE.NS" or "500325.BO"). */
+export async function quote(ticker: string): Promise<{ price: number; prevClose: number | null; name: string } | null> {
+  const s = await fetchSeries(ticker, "1mo");
+  if (!s || s.price === null) return null;
+  const prevClose = s.closes.length >= 2 ? s.closes[s.closes.length - 2] : null;
+  return { price: s.price, prevClose, name: s.name };
+}
+
+/** Quotes for many tickers, fetched a few at a time. Missing ones are left out. */
+export async function quotes(tickers: string[]): Promise<Map<string, { price: number; prevClose: number | null; name: string }>> {
+  const unique = [...new Set(tickers)];
+  const rows = await mapLimit(unique, CONCURRENCY, quote);
+  const out = new Map<string, { price: number; prevClose: number | null; name: string }>();
+  unique.forEach((t, i) => {
+    const r = rows[i];
+    if (r) out.set(t, r);
+  });
+  return out;
+}

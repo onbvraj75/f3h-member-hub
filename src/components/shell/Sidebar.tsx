@@ -56,7 +56,9 @@ export function Sidebar({ isAdmin }: { isAdmin: boolean }) {
 
 export function MobileNav({ isAdmin }: { isAdmin: boolean }) {
   const path = usePathname();
-  const items = isAdmin ? [...MEMBER_NAV.slice(0, 4), { ...ADMIN_NAV[0], label: "Admin" }] : MEMBER_NAV;
+  // Six slots fit a phone: Apps stays reachable from the dashboard, and admins swap Profile for Admin.
+  const core = MEMBER_NAV.filter((n) => n.href !== "/apps");
+  const items = isAdmin ? [...core.filter((n) => n.href !== "/profile"), { ...ADMIN_NAV[0], label: "Admin" }] : core;
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 grid border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden" style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }}>
       {items.map(({ href, label, icon: Icon }) => {
