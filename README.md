@@ -132,3 +132,28 @@ src/lib                       Supabase clients, queries, IST time helpers, badge
 supabase/migrations           database schema, security rules and functions
 supabase/tests                SQL behaviour tests
 ```
+
+## Webinar landing page (`/class`)
+
+A public, long-form sign-up page for the free Sunday 11 AM Telugu class. No sign-in needed. All wording lives in `src/lib/landing/content.ts` (education-only rules are at the top of that file).
+
+- **Ad-matched headlines:** `/class?v=retire`, `?v=3s`, `?v=10yr`, `?v=seed`; anything else shows the default `plan` headline. Add `v=...` to each ad's link.
+- **Class date** rolls to the next Sunday by itself, 30 minutes after the start (`CLASS_SCHEDULE`).
+- **Testimonials:** three slots in `TESTIMONIALS`, all `show: false`. The section stays hidden until at least one is switched on.
+- **Sign-up flow:** pop-up form → `POST /api/register` → saved in `webinar_registrations` → Graphy auto-enrol → the Meta pixel fires `CompleteRegistration` with the same event id. If Graphy fails, the success screen shows a button to the Graphy course instead.
+
+### Setup
+
+1. Run `supabase/migrations/20261220000000_webinar_registrations.sql` in the Supabase SQL Editor.
+2. Add these environment variables in Vercel (server-only, never `NEXT_PUBLIC_`):
+
+| Variable | Needed | What |
+| --- | --- | --- |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes | Supabase → Project Settings → API → service_role / secret key |
+| `GRAPHY_MID`, `GRAPHY_API_KEY` | Yes | Same values as the Lovable site's secrets |
+| `NEXT_PUBLIC_META_PIXEL_ID` | No | Defaults to the F3H pixel `2236155560459506` |
+| `GRAPHY_PRODUCT_ID` | No | Defaults to the free course `6aeb68a460cb38979a689226` |
+| `SHEET_WEBHOOK_URL` | No | Google Apps Script web app that appends each sign-up to a sheet |
+| `LANDING_HOSTS` | When moving the domain | e.g. `familyfinancialfreedomhub.com,www.familyfinancialfreedomhub.com`: on these hosts `/` shows the landing page |
+
+3. Test on the Vercel preview link (`/class`), then point the domain at Vercel and set `LANDING_HOSTS`.
