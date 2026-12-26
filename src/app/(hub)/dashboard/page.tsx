@@ -1,9 +1,10 @@
-import { Flame, Medal, Percent, Sparkles, Trophy } from "lucide-react";
+import { Flame, Medal, Percent, Sparkles, Target, Trophy } from "lucide-react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getViewer } from "@/lib/viewer";
 import { fetchActiveSessions, fetchApps, fetchStats, fetchWeekBoards } from "@/lib/queries";
 import { attendanceRate, badgesFor, featuredSession, firstName, needsName } from "@/lib/hub";
+import { PLAN_YEAR, REVIEW_YEAR } from "@/lib/planner/config";
 import { NameForm } from "@/components/hub/NameForm";
 import { StatCard } from "@/components/ui/StatCard";
 import { BadgeChip } from "@/components/ui/BadgeChip";
@@ -56,6 +57,15 @@ export default async function DashboardPage() {
       )}
 
       <NextMeetingCard session={featured} attended={attendedFeatured} />
+
+      <Link href="/planner" className="card flex items-center gap-4 p-5 transition hover:border-gold-400">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold-500 text-navy-950"><Target size={22} /></span>
+        <span className="flex-1">
+          <span className="block font-semibold text-navy-900">{PLAN_YEAR} financial planner</span>
+          <span className="block text-sm text-slate-500">Review {REVIEW_YEAR} and choose what to focus on in {PLAN_YEAR}.</span>
+        </span>
+        <span className="hidden text-sm font-medium text-gold-700 sm:block">Open →</span>
+      </Link>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <StatCard label="This week" value={meWeek?.points ?? 0} hint="points earned" icon={Sparkles} accent />

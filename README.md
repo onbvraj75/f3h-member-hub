@@ -93,6 +93,18 @@ Members open **Habits** to build good investing habits and write a weekly learni
 - **Privacy**: ticks and learnings are private. Other members see only weekly habit points on the Habit board, and learnings the author chose to share on the Learnings wall.
 - **Set up**: run `supabase/migrations/20261218200000_habit_tracker.sql` in Supabase's SQL Editor.
 
+## 2027 financial planner
+
+Members open **2027 planner** to look back at 2026 and plan 2027. Nine tabs: 2026 review, Net worth, 2027 budget, Investing, Goals, Protection, Freedom, Action plan, Summary.
+
+- Answers save by themselves. If the same plan is open in two places, the older copy is refused rather than overwriting the newer one.
+- **Summary** scores nine checks (budget, costly loans, emergency fund, life and health cover, investing rate, goals, mix, paperwork), lists the most urgent first, and can add each to the action plan. Limits such as 20% invested or 12% interest are rules of thumb in `src/lib/planner/calc.ts`.
+- **Excel**: "Download my plan" or "Blank template". Totals are live formulas, with a year-by-year freedom path and a monthly tracker. `excel.test.ts` recalculates the file in LibreOffice (when installed) and compares it with the app.
+- **Questions** live in `src/lib/planner/config.ts`; the screens and the Excel file are both built from it. Adding a question needs no database change. Never rename a `key`, or old answers are lost.
+- **Next year**: change `PLAN_YEAR`. Each year is stored as its own plan.
+- **Privacy**: row-level security limits each plan to its owner. Admins have no screen or access rule for it.
+- **Set up**: run `supabase/migrations/20261226000000_yearly_planner.sql` in Supabase's SQL Editor.
+
 ## Adding future apps
 
 Go to **Admin → App registry**, edit the app, paste its URL, choose "In a new tab" or "Inside the hub", and set it **Live**. Five existing apps are pre-listed as "Coming soon". If an app shows blank inside the hub, its host blocks framing: switch it to "In a new tab".
@@ -111,8 +123,8 @@ npm run typecheck
 npm run build
 
 # Database tests on plain Postgres (no Supabase needed):
-psql -d <scratch db> -f supabase/tests/stub_supabase.sql -f supabase/migrations/20261202000000_init.sql -f supabase/migrations/20261218000000_others_sector.sql -f supabase/migrations/20261218100000_trading_journal.sql -f supabase/migrations/20261218200000_habit_tracker.sql
-psql -d <scratch db> -f supabase/tests/checkin_test.sql -f supabase/tests/others_sector_test.sql -f supabase/tests/journal_test.sql -f supabase/tests/habits_test.sql
+psql -d <scratch db> -f supabase/tests/stub_supabase.sql -f supabase/migrations/20261202000000_init.sql -f supabase/migrations/20261218000000_others_sector.sql -f supabase/migrations/20261218100000_trading_journal.sql -f supabase/migrations/20261218200000_habit_tracker.sql -f supabase/migrations/20261226000000_yearly_planner.sql
+psql -d <scratch db> -f supabase/tests/checkin_test.sql -f supabase/tests/others_sector_test.sql -f supabase/tests/journal_test.sql -f supabase/tests/habits_test.sql -f supabase/tests/planner_test.sql
 
 # Full local stack (Docker):
 npx supabase start   # then use the printed API URL and anon key in .env.local
