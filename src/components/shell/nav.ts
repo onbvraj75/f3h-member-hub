@@ -1,4 +1,5 @@
-import { CalendarCheck, LayoutDashboard, LayoutGrid, Trophy, UserRound, CalendarClock, Users, Boxes, TrendingUp, ListPlus, NotebookPen, PieChart, ListChecks } from "lucide-react";
+import { CalendarCheck, LayoutDashboard, LayoutGrid, Trophy, UserRound, CalendarClock, Users, Boxes, TrendingUp, ListPlus, NotebookPen, PieChart, ListChecks, Target } from "lucide-react";
+import { PLAN_YEAR } from "@/lib/planner/config";
 
 export const MEMBER_NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -6,7 +7,8 @@ export const MEMBER_NAV = [
   { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
   { href: "/sectors", label: "Sectors", icon: TrendingUp },
   { href: "/journal", label: "Journal", icon: NotebookPen },
-  { href: "/habits", label: "Habits", icon: ListChecks },
+  { href: "/habits", label: "Habits", icon: ListChecks, Target },
+  { href: "/planner", label: `${PLAN_YEAR} planner`, icon: Target },
   { href: "/apps", label: "Apps", icon: LayoutGrid },
   { href: "/profile", label: "Profile", icon: UserRound },
 ];

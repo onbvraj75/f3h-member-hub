@@ -56,8 +56,8 @@ export function Sidebar({ isAdmin }: { isAdmin: boolean }) {
 
 export function MobileNav({ isAdmin }: { isAdmin: boolean }) {
   const path = usePathname();
-  // Phone bar: Apps stays reachable from the dashboard and Profile from the avatar in the top bar. Admins get a 7th slot.
-  const core = MEMBER_NAV.filter((n) => n.href !== "/apps" && n.href !== "/profile");
+  // Phone bar: Apps and the planner stay reachable from the dashboard, and Profile from the avatar in the top bar. Admins get a 7th slot.
+  const core = MEMBER_NAV.filter((n) => n.href !== "/apps" && n.href !== "/planner" && n.href !== "/profile");
   const items = isAdmin ? [...core, { ...ADMIN_NAV[0], label: "Admin" }] : core;
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 grid border-t border-slate-200 bg-white/95 backdrop-blur lg:hidden" style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }}>
