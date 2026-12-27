@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { PLAN_YEAR } from "@/lib/planner/config";
-import type { Plan, Row, Value } from "@/lib/planner/calc";
+import { emptyPlan, type Plan, type Row, type Value } from "@/lib/planner/calc";
 
 export type SaveState = "saved" | "saving" | "error" | "conflict";
 const WAIT_MS = 900;
@@ -53,6 +53,20 @@ export function usePlan(initial: Plan, initialSeen: string | null) {
   const setField = useCallback((key: string, v: Value) => change((p) => ({ ...p, fields: { ...p.fields, [key]: v } })), [change]);
   const setRows = useCallback((key: string, make: (rows: Row[]) => Row[]) => change((p) => ({ ...p, rows: { ...p.rows, [key]: make(p.rows[key] ?? []) } })), [change]);
 
+  /** Deletes the plan for good and starts an empty one. Resolves to false if the database refused. */
+  const erase = useCallback(async (): Promise<boolean> => {
+    clearTimeout(timer.current);
+    await running.current;
+    const { error } = await createClient().from("planner_plans").delete().eq("plan_year", PLAN_YEAR);
+    if (error) return false;
+    seen.current = null;
+    conflict.current = false;
+    latest.current = stored.current = emptyPlan();
+    setPlan(latest.current);
+    setState("saved");
+    return true;
+  }, []);
+
   useEffect(() => {
     const unsaved = () => latest.current !== stored.current;
     const leaving = (e: BeforeUnloadEvent) => { if (unsaved()) e.preventDefault(); };
@@ -69,5 +83,5 @@ export function usePlan(initial: Plan, initialSeen: string | null) {
     };
   }, [flush]);
 
-  return { plan, state, setField, setRows, flush };
+  return { plan, state, setField, setRows, flush, erase };
 }

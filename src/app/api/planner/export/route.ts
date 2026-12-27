@@ -18,7 +18,7 @@ export async function GET(request: Request) {
     const [loaded, member] = await Promise.all([loadPlan(), supabase.from("members").select("full_name").eq("user_id", user.id).maybeSingle()]);
     if (loaded.error) return NextResponse.json({ error: "Your plan could not be loaded. Please try again." }, { status: 503 });
     plan = loaded.plan;
-    name = member.data?.full_name ?? "";
+    name = String(plan.fields.name ?? "").trim() || (member.data?.full_name ?? "");
   }
   const file = await (await buildWorkbook(plan, name)).xlsx.writeBuffer();
   return new NextResponse(file as ArrayBuffer, {

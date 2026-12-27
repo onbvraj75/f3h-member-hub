@@ -61,8 +61,8 @@ export default async function DashboardPage() {
       <Link href="/planner" className="card flex items-center gap-4 p-5 transition hover:border-gold-400">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gold-500 text-navy-950"><Target size={22} /></span>
         <span className="flex-1">
-          <span className="block font-semibold text-navy-900">{PLAN_YEAR} financial planner</span>
-          <span className="block text-sm text-slate-500">Review {REVIEW_YEAR} and choose what to focus on in {PLAN_YEAR}.</span>
+          <span className="block font-semibold text-navy-900">{PLAN_YEAR} planner</span>
+          <span className="block text-sm text-slate-500">Look back at {REVIEW_YEAR}, set your goal, and get your {PLAN_YEAR} on one page.</span>
         </span>
         <span className="hidden text-sm font-medium text-gold-700 sm:block">Open →</span>
       </Link>

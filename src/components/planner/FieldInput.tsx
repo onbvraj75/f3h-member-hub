@@ -30,7 +30,7 @@ function NumberInput({ field: f, value, onChange, id, compact }: Props & { id: s
   }
   const big = f.kind === "money" && typeof current === "number" && Math.abs(current) >= 100000;
   return (
-    <div>
+    <div className="relative">
       <div className="relative">
         {f.kind === "money" && <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400">₹</span>}
         <input
@@ -40,7 +40,7 @@ function NumberInput({ field: f, value, onChange, id, compact }: Props & { id: s
           inputMode={f.signed || f.kind === "money" ? "text" : "decimal"}
           autoComplete="off"
           value={draft ?? show(current)}
-          placeholder="0"
+          placeholder={compact ? f.placeholder : undefined}
           aria-label={compact ? f.label : undefined}
           aria-invalid={!!bad}
           onFocus={() => setDraft(typeof current === "number" ? String(current) : "")}
@@ -49,7 +49,7 @@ function NumberInput({ field: f, value, onChange, id, compact }: Props & { id: s
         />
         {f.kind === "percent" && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-400">%</span>}
       </div>
-      {bad ? <p className="mt-1 text-right text-[11px] text-rose-600">{bad}</p> : big && <p className="mt-1 text-right text-[11px] font-medium text-slate-500">{shortInr(current as number)}</p>}
+      {bad ? <p className="mt-1 text-right text-[11px] text-rose-600">{bad}</p> : big && !compact && <p className="absolute right-1 top-full text-[11px] font-medium text-slate-500">{shortInr(current as number)}</p>}
     </div>
   );
 }
@@ -65,11 +65,39 @@ function Control(props: Props & { id: string }) {
       return <textarea id={id} className="input min-h-[76px] resize-y" rows={2} maxLength={1500} placeholder={f.placeholder} value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)} />;
     case "choice":
       return (
-        <select id={id} className={clsx("input", !value && "text-slate-400")} aria-label={compact ? f.label : undefined} value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value || null)}>
-          <option value="">Choose</option>
+        <select id={id} className={clsx("input", !valueOf(f, value) && "text-slate-400")} aria-label={compact ? f.label : undefined} value={(valueOf(f, value) as string) ?? ""} onChange={(e) => onChange(e.target.value || null)}>
+          <option value="">{compact ? (f.placeholder ?? "Choose") : "Choose"}</option>
           {f.options!.map((o) => <option key={o} value={o} className="text-slate-900">{o}</option>)}
         </select>
       );
+    case "pick":
+    case "chips": {
+      const many = f.kind === "chips", current = valueOf(f, value);
+      const on = (o: string) => (many ? ((current as string[] | null) ?? []).includes(o) : current === o);
+      const full = many && !!f.max && ((current as string[] | null) ?? []).length >= f.max;
+      const toggle = (o: string) => (many ? onChange(on(o) ? (current as string[]).filter((x) => x !== o) : [...((current as string[] | null) ?? []), o]) : onChange(on(o) ? null : o));
+      return (
+        <div role="group" aria-labelledby={`${id}-label`} className={clsx(f.options!.some((o) => o.length > 34) ? "grid gap-2 sm:grid-cols-2" : "flex flex-wrap gap-2")}>
+          {f.options!.map((o) => (
+            <button
+              key={o}
+              type="button"
+              aria-pressed={on(o)}
+              disabled={full && !on(o)}
+              onClick={() => toggle(o)}
+              className={clsx("flex items-center gap-2 rounded-xl border px-4 py-2.5 text-left text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50", on(o) ? "border-navy-900 bg-navy-900 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-gold-400")}
+            >
+              {on(o) && <Check size={15} strokeWidth={3} className="shrink-0 text-gold-400" />}
+              {o}
+            </button>
+          ))}
+        </div>
+      );
+    }
+    case "slider": {
+      const n = (valueOf(f, value) as number | null) ?? 0;
+      return <input id={id} type="range" min={0} max={100} step={5} value={n} aria-valuetext={`${n}%`} onChange={(e) => onChange(Number(e.target.value))} className="h-11 w-full cursor-pointer accent-navy-900" />;
+    }
     case "rating":
       return (
         <div className="flex gap-1.5" role="group" aria-label={f.label}>
@@ -80,26 +108,12 @@ function Control(props: Props & { id: string }) {
               aria-pressed={value === n}
               aria-label={`${n} out of 5`}
               onClick={() => onChange(value === n ? null : n)}
-              className={clsx("h-10 w-10 rounded-xl border text-sm font-semibold transition", value === n ? "border-gold-500 bg-gold-500 text-navy-950" : "border-slate-200 bg-white text-slate-500 hover:border-gold-400")}
+              className={clsx("h-10 w-10 rounded-xl border text-sm font-semibold transition", value === n ? "border-navy-900 bg-navy-900 text-white" : "border-slate-200 bg-white text-slate-500 hover:border-gold-400")}
             >
               {n}
             </button>
           ))}
         </div>
-      );
-    case "check":
-      return (
-        <button
-          id={id}
-          type="button"
-          role="checkbox"
-          aria-checked={value === true}
-          aria-label={f.label}
-          onClick={() => onChange(value !== true)}
-          className={clsx("grid h-8 w-8 shrink-0 place-items-center rounded-lg border-2 transition", value === true ? "border-emerald-500 bg-emerald-500 text-white" : "border-slate-300 bg-white text-transparent hover:border-gold-400")}
-        >
-          <Check size={16} strokeWidth={3} />
-        </button>
       );
     default:
       return <input id={id} className="input" maxLength={200} autoComplete="off" placeholder={f.placeholder} aria-label={compact ? f.label : undefined} value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)} />;
@@ -110,25 +124,26 @@ export function FieldInput(props: Props) {
   const id = useId();
   const { field: f, compact } = props;
   if (compact) return <Control {...props} id={id} />;
-  if (f.kind === "check")
+  if (f.kind === "pick" || f.kind === "chips")
     return (
-      <div className="flex items-start gap-3 sm:col-span-2">
-        <Control {...props} id={id} />
-        <label htmlFor={id} className="cursor-pointer pt-1.5 text-sm text-slate-700">{f.label}</label>
+      <div className="sm:col-span-2">
+        <h3 id={`${id}-label`} className="font-semibold text-navy-900">{f.label}</h3>
+        {f.hint && <p className="text-xs text-slate-500">{f.hint}</p>}
+        <div className="mt-3"><Control {...props} id={id} /></div>
       </div>
     );
   if (f.kind === "rating")
     return (
-      <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 last:border-0 sm:col-span-2">
         <span className="text-sm font-medium text-navy-900">{f.label}</span>
         <Control {...props} id={id} />
       </div>
     );
   return (
-    <div className={clsx("flex flex-col", f.kind === "long" && "sm:col-span-2")}>
-      <label htmlFor={id} className="mb-1.5 text-sm font-medium text-navy-900">{f.label}</label>
-      <Control {...props} id={id} />
-      {f.hint && <p className="mt-1 text-xs text-slate-500">{f.hint}</p>}
+    <div className={clsx("flex flex-col justify-end", f.kind === "long" && "sm:col-span-2")}>
+      <label htmlFor={id} className="text-sm font-medium text-navy-900">{f.kind === "slider" ? `${f.label}: ${valueOf(f, props.value) ?? 0}%` : f.label}</label>
+      {f.hint && <p className="text-xs text-slate-500">{f.hint}</p>}
+      <div className="mt-1.5"><Control {...props} id={id} /></div>
     </div>
   );
 }

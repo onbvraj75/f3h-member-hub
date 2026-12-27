@@ -1,13 +1,12 @@
 // All planner maths. The Excel file repeats these sums as formulas; excel.test.ts keeps the two in step.
-import { ASSET_CLASSES, FIELDS, PAPERWORK, PLAN_YEAR, RATINGS, TABLES, TABS, type Field, type TabId } from "./config";
+import { CHECKINS, FIELDS, HOW, LIFE_AREAS, MINDSET, MONTHS, OTHER_ASSETS, PLAN_YEAR, CHECKIN_MONTHS, REVIEW_YEAR, REVIEWS, SYSTEMS, TABLES, TABS, type Field, type TabId } from "./config";
 
-export type Value = string | number | boolean | null;
+export type Value = string | number | boolean | string[] | null;
 export type Row = Record<string, Value>;
 export type Plan = { fields: Record<string, Value>; rows: Record<string, Row[]> };
 export const emptyPlan = (): Plan => ({ fields: {}, rows: {} });
 
-const LIMIT = { text: 200, long: 1500 } as const;
-const NUMERIC = new Set(["money", "percent", "number", "rating"]);
+const NUMERIC = new Set(["money", "percent", "number", "rating", "slider"]);
 
 function clean(f: Field, v: unknown): Value | undefined {
   if (v === null) return null; // cleared on purpose, so a default does not come back
@@ -15,10 +14,11 @@ function clean(f: Field, v: unknown): Value | undefined {
     if (typeof v !== "number" || !Number.isFinite(v) || Math.abs(v) > (f.max ?? 1e13) || (v < 0 && !f.signed)) return undefined;
     return f.kind === "rating" ? (v >= 1 && v <= 5 ? Math.round(v) : undefined) : v;
   }
-  if (f.kind === "check") return v === true;
+  if (f.kind === "check") return typeof v === "boolean" ? v : undefined;
+  if (f.kind === "chips") return Array.isArray(v) ? f.options!.filter((o) => v.includes(o)).slice(0, f.max) : undefined;
   if (typeof v !== "string") return undefined;
-  if (f.kind === "choice") return f.options!.includes(v) ? v : undefined;
-  return v.slice(0, f.kind === "long" ? LIMIT.long : LIMIT.text);
+  if (f.kind === "choice" || f.kind === "pick") return f.options!.includes(v) ? v : undefined;
+  return v.slice(0, f.kind === "long" ? 1500 : 200);
 }
 
 /** Turns whatever was stored into a safe plan: unknown keys and wrong types are dropped. */
@@ -45,201 +45,173 @@ export function normalizePlan(raw: unknown): Plan {
   return plan;
 }
 
-/** The answer, or the starting assumption when the member hasn't touched the question. */
-export function valueOf(f: Field, v: Value | undefined): Value {
-  return v === undefined ? (f.default ?? null) : v;
-}
-const n = (v: Value | undefined) => (typeof v === "number" ? v : 0);
-export const answered = (v: Value | undefined) => v !== undefined && v !== null && v !== "" && v !== false;
+/** The answer, or the starting value when the member hasn't touched the question. */
+export const valueOf = (f: Field, v: Value | undefined): Value => (v === undefined ? (f.default ?? null) : v);
+export const answered = (v: Value | undefined) => v !== undefined && v !== null && v !== "" && v !== false && !(Array.isArray(v) && v.length === 0);
+export const visible = (f: Field, plan: Plan) => !f.when || valueOf(FIELDS.get(f.when.key)!, plan.fields[f.when.key]) === f.when.is;
 
-export const goalMonths = (year: Value | undefined) => (year ? (Number(year) - PLAN_YEAR + 1) * 12 : 0);
-
-/** Month-end investment needed so that today's savings plus the investments reach the target. */
-export function monthlyNeeded(target: number, have: number, annualPct: number, months: number): number {
-  if (months <= 0 || target <= 0) return 0;
-  const r = Math.pow(1 + annualPct / 100, 1 / 12) - 1;
-  if (Math.abs(r) < 1e-12) return Math.max(0, (target - have) / months);
-  const g = Math.pow(1 + r, months);
-  return Math.max(0, ((target - have * g) * r) / (g - 1));
+const monthly = (annual: number) => Math.pow(1 + annual, 1 / 12) - 1;
+/** Value after some months, with money added at each month's end. */
+export function grow(now: number, invest: number, annual: number, months: number): number {
+  const r = monthly(annual), g = Math.pow(1 + r, months);
+  return now * g + (Math.abs(r) < 1e-12 ? invest * months : (invest * (g - 1)) / r);
 }
 
-/** Months to clear a loan. null when the payment doesn't cover the interest. */
-export function monthsToClear(amount: number, annualPct: number, payment: number): number | null {
-  if (amount <= 0) return 0;
-  const r = annualPct / 1200;
-  if (payment <= amount * r || payment <= 0) return null;
-  return Math.ceil((r === 0 ? amount / payment : -Math.log(1 - (amount * r) / payment) / Math.log(1 + r)) - 1e-9);
+/** Yearly return that takes today's value plus monthly investing to the goal. 0 if saving alone gets there; null if nothing sensible does. */
+export function returnNeeded(now: number, invest: number, goal: number, months: number): number | null {
+  if (goal <= 0 || months <= 0 || (now <= 0 && invest <= 0)) return null;
+  if (now + invest * months >= goal) return 0;
+  let low = 0, high = 10;
+  if (grow(now, invest, high, months) < goal) return null;
+  for (let i = 0; i < 100; i++) {
+    const mid = (low + high) / 2;
+    if (grow(now, invest, mid, months) < goal) low = mid; else high = mid;
+  }
+  return high;
 }
 
-export const COSTLY_RATE = 12;
-export const FREEDOM_YEARS = 50;
-
-export type FreedomPoint = { year: number; corpus: number; needed: number };
+export const HIGH_RETURN = 0.2;
+const LAST_YEAR = PLAN_YEAR + 60;
 
 export function compute(plan: Plan) {
-  const v = (key: string) => n(valueOf(FIELDS.get(key)!, plan.fields[key]));
-  const sum = (...keys: string[]) => keys.reduce((a, k) => a + v(k), 0);
+  const raw = (key: string) => valueOf(FIELDS.get(key)!, plan.fields[key]);
+  const v = (key: string) => { const x = raw(key); return typeof x === "number" ? x : 0; };
+  const has = (key: string) => answered(plan.fields[key]) || plan.fields[key] === 0;
   const rows = (key: string) => plan.rows[key] ?? [];
+  const num = (x: Value | undefined) => (typeof x === "number" ? x : 0);
 
-  const in26 = sum("r_salary", "r_business", "r_invest_income", "r_gains", "r_other_in");
-  const out26 = sum("r_household", "r_emi", "r_education", "r_medical", "r_lifestyle", "r_big");
-  const left26 = in26 - out26;
-  const saveRate26 = in26 > 0 ? left26 / in26 : null;
-  const investRate26 = in26 > 0 ? v("r_invested") / in26 : null;
+  // Today
+  const now = v("eq_now"), core = v("core") / 100, how = raw("how");
+  const start = v("eq_start"), added = v("eq_added");
+  const gain = now - start - added;
+  // Money added is treated as invested for half the year on average.
+  const base = start + added / 2;
+  const past = how === HOW.know ? (has("known") ? v("known") / 100 : null) : how === HOW.calc && has("eq_now") && start > 0 && base > 0 ? gain / base : null;
+  const others = OTHER_ASSETS.map((a) => ({ label: a.label, value: v(a.key) }));
+  const total = now + others.reduce((a, o) => a + o.value, 0);
+  const split = [{ label: "Equity", value: now }, ...others].filter((x) => x.value > 0).map((x) => ({ ...x, share: x.value / total }));
 
-  const debts = rows("debts").map((d) => {
-    const amount = n(d.amount), rate = n(d.rate), pay = n(d.emi) + n(d.extra);
-    return { name: String(d.name ?? ""), amount, rate, emi: n(d.emi), extra: n(d.extra), months: monthsToClear(amount, rate, pay), interest: (amount * rate) / 100 };
-  });
-  const total = (key: "amount" | "emi" | "extra") => debts.reduce((a, d) => a + d[key], 0);
-  const owed = total("amount"), emi = total("emi"), extra = total("extra");
-  const costly = debts.filter((d) => d.rate >= COSTLY_RATE).reduce((a, d) => a + d.amount, 0);
+  // Review and mindset
+  const scores = SYSTEMS.map((s) => ({ label: s.label, score: v(s.key) })).filter((s) => s.score > 0);
+  const lowScore = scores.length ? Math.min(...scores.map((s) => s.score)) : null;
+  const lowest = scores.filter((s) => s.score === lowScore).map((s) => s.label);
+  const traits = MINDSET.map((m) => ({ trait: m.trait as string, guardrail: m.guardrail as string, score: (m.options as readonly string[]).indexOf(String(plan.fields[m.key] ?? "")) + 1 }));
+  const known = traits.every((t) => t.score > 0);
+  const strongest = known ? traits.reduce((a, t) => (t.score > a.score ? t : a)) : null;
+  const watch = known ? traits.reduce((a, t) => (t.score < a.score ? t : a)) : null;
 
-  const invested = sum("as_cash", "as_stocks", "as_funds", "as_pf", "as_gold", "as_property", "as_other");
-  const owned = invested + v("as_home");
-  const netWorth = owned - owed;
-  const nwChange = answered(plan.fields.nw_last) ? netWorth - v("nw_last") : null;
+  // Money flow, for the whole year
+  const income = 12 * v("income"), expenses = 12 * v("expenses"), invest = v("invest"), equity = 12 * invest;
+  const spends = rows("spends").reduce((a, s) => a + num(s.amount), 0);
+  const otherIn = v("yr_fixed") + v("yr_gold") + v("yr_property") + v("yr_self");
+  const charity = (income * v("charity")) / 100;
+  const left = income - expenses - spends - equity - otherIn - charity;
 
-  const income = sum("b_salary", "b_business", "b_passive", "b_other_in");
-  const needs = sum("b_housing", "b_household", "b_education", "b_medical", "b_transport", "b_family");
-  const wants = v("b_lifestyle") + v("b_yearly") / 12;
-  const investing = sum("b_sip", "b_stocks", "b_pf", "b_other_inv");
-  const spare = income - needs - wants - emi - extra - investing;
-  const investRate = income > 0 ? investing / income : null;
-  const emiRate = income > 0 ? emi / income : null;
+  // Goal
+  const goal = v("goal"), goalYear = Number(plan.fields.goal_year ?? 0) || null;
+  const months = goalYear ? (goalYear - REVIEW_YEAR) * 12 : 0;
+  const needed = returnNeeded(now, invest, goal, months);
+  const planned = (core === 0 || has("ret_core")) && (core === 1 || has("ret_sat")) ? core * (v("ret_core") / 100) + (1 - core) * (v("ret_sat") / 100) : null;
+  const reach = planned !== null && goal > 0 && months > 0 ? grow(now, invest, planned, months) : null;
+  const gap = reach === null ? null : goal - reach;
+  const extra = gap !== null && gap > 0 ? gap / grow(0, 1, planned!, months) : 0;
+  let until: number | null = null;
+  if (gap !== null && gap > 0) for (let y = goalYear! + 1; y <= LAST_YEAR && !until; y++) if (grow(now, invest, planned!, (y - REVIEW_YEAR) * 12) >= goal) until = y;
+  const scenario = (label: string, rate: number) => ({ label, rate, value: grow(now, invest, rate, 12) });
+  const scenarios = planned === null || (now <= 0 && invest <= 0) ? [] : [scenario("At your planned return", planned), scenario("At half of it", planned / 2), scenario("If the market goes nowhere", 0), scenario("In a bad year", -0.2)];
+  const doubles = planned !== null && planned > HIGH_RETURN ? Math.LN2 / Math.log(1 + planned) : null;
 
-  const mix = ASSET_CLASSES.map((c) => ({
-    key: c.key, label: c.label,
-    now: invested > 0 ? sum(...c.assets) / invested : 0,
-    target: v(`t_${c.key}`) / 100,
-    move: (v(`t_${c.key}`) / 100) * invested - sum(...c.assets),
-  }));
-  const mixTotal = mix.reduce((a, m) => a + m.target, 0);
-  const mixDrift = Math.max(...mix.map((m) => Math.abs(m.now - m.target)));
+  // Focus
+  const reviews = REVIEWS.filter((r) => raw(r.key) === true).map((r) => ({ ...r, month: r.monthKey ? String(raw(r.monthKey) ?? r.month) : undefined }));
+  const hours = reviews.reduce((a, r) => a + r.hours * r.times, 0);
+  const wont = [...((plan.fields.wont as string[] | null | undefined) ?? []), String(plan.fields.wont_own ?? "").trim()].filter(Boolean);
+  const areas = LIFE_AREAS.map((a) => ({ label: a.label as string, text: String(plan.fields[a.key] ?? "").trim() }));
+  const top = areas.find((a) => a.label === plan.fields.life_top) ?? null;
 
-  const goals = rows("goals").map((g) => {
-    const months = goalMonths(g.year);
-    const ret = n(g.ret === undefined ? 10 : g.ret);
-    return { name: String(g.name ?? ""), target: n(g.target), have: n(g.have), months, monthly: monthlyNeeded(n(g.target), n(g.have), ret, months) };
-  });
-  const goalsNeed = goals.reduce((a, g) => a + g.monthly, 0);
-  const goalsReady = goals.filter((g) => g.target > 0 && g.months > 0).length;
-
-  const emergencyNeed = v("p_months") * (needs + emi);
-  const emergencyGap = Math.max(0, emergencyNeed - v("p_have"));
-  const depends = plan.fields.p_depend !== "No";
-  const lifeNeed = depends ? v("p_multiple") * 12 * (v("b_salary") + v("b_business")) + owed : 0;
-  const lifeGap = Math.max(0, lifeNeed - v("p_cover"));
-  const healthGap = Math.max(0, v("p_health_want") - v("p_health"));
-  const paperwork = PAPERWORK.filter((p) => plan.fields[p.key] === true).length;
-
-  const freedomSpend = v("f_spend") > 0 ? v("f_spend") : 12 * (needs + wants);
-  const freedomNumber = freedomSpend * v("f_multiple");
-  const freedomShare = freedomNumber > 0 ? invested / freedomNumber : null;
-  // Money invested during a year is added at the year's end, so the estimate leans careful.
-  const path: FreedomPoint[] = [{ year: PLAN_YEAR - 1, corpus: invested, needed: freedomNumber }];
-  for (let i = 1; i <= FREEDOM_YEARS; i++) {
-    path.push({
-      year: PLAN_YEAR - 1 + i,
-      corpus: path[i - 1].corpus * (1 + v("f_return") / 100) + 12 * investing * Math.pow(1 + v("f_step") / 100, i - 1),
-      needed: freedomNumber * Math.pow(1 + v("f_inflation") / 100, i),
-    });
-  }
-  const freedomYear = freedomNumber > 0 ? (path.find((p) => p.corpus >= p.needed)?.year ?? null) : null;
-
-  const actions = rows("actions").filter((a) => answered(a.what));
-  const lowRatings = RATINGS.map((r) => ({ label: r.label, score: v(r.key) })).filter((r) => r.score > 0 && r.score <= 3).sort((a, b) => a.score - b.score).slice(0, 2);
+  const checkins = CHECKINS.map((c) => ({ ...c, plan: planned === null || !has("eq_now") ? null : grow(now, invest, planned, c.months), actual: has(c.key) ? v(c.key) : null }));
 
   return {
-    in26, out26, left26, saveRate26, investRate26,
-    debts, owed, emi, extra, costly, invested, owned, netWorth, nwChange,
-    income, needs, wants, investing, spare, investRate, emiRate,
-    mix, mixTotal, mixDrift, beat: answered(plan.fields.i_return) && answered(plan.fields.i_bench) ? v("i_return") - v("i_bench") : null,
-    goals, goalsNeed, goalsReady,
-    emergencyNeed, emergencyGap, lifeNeed, lifeGap, healthGap, paperwork, depends,
-    freedomSpend, freedomNumber, freedomShare, freedomYear, path,
-    actionsTotal: actions.length, actionsDone: actions.filter((a) => a.done === true).length,
-    lowRatings,
+    now, core, how, past, gain, added, total, split, scores, lowScore, lowest, traits, strongest, watch,
+    income, expenses, invest, equity, spends, otherIn, charity, left, moneyReady: income > 0,
+    goal, goalYear, months, needed, built: goal > 0 ? now / goal : null, planned, reach, gap, extra, until, scenarios, doubles,
+    reviews, hours, wont, areas, top, checkins,
   };
 }
 export type Results = ReturnType<typeof compute>;
 
-export type Status = "good" | "improve" | "focus" | "todo";
-export type Check = { key: string; label: string; tab: TabId; area: string; status: Status; detail: string; action?: string };
+export const pct = (x: number | null) => (x === null ? "—" : `${x < -0.0005 ? "−" : ""}${Math.abs(Math.round(x * 1000) / 10)}%`);
 
-const rs = (x: number) => "₹" + Math.round(x).toLocaleString("en-IN");
-const pc = (x: number) => `${Math.round(x * 100)}%`;
+/** ₹12.5 L, ₹3.2 Cr: easier to read than long figures. */
+export function shortInr(x: number): string {
+  const a = Math.abs(x), sign = Math.round(x) < 0 ? "−" : "";
+  const f = (d: number, u: string) => `${sign}₹${(a / d).toLocaleString("en-IN", { maximumFractionDigits: 2 })} ${u}`;
+  return a >= 1e7 ? f(1e7, "Cr") : a >= 1e5 ? f(1e5, "L") : `${sign}₹${Math.round(a).toLocaleString("en-IN")}`;
+}
+export const pastText = (r: Results) => (r.how === HOW.first ? "First year" : pct(r.past));
+export const goalText = (r: Results) => (r.goal > 0 ? `${shortInr(r.goal)}${r.goalYear ? ` by ${r.goalYear}` : ""}` : "—");
 
-/** The health checks, most urgent first. They turn the answers into "what should I focus on?". */
-export function healthChecks(plan: Plan, r: Results = compute(plan)): Check[] {
+/** The one-page plan: a label and its lines. Shown on screen, copied as text. */
+export function planLines(plan: Plan, r: Results = compute(plan)): { label: string; lines: string[] }[] {
+  const t = (key: string) => String(plan.fields[key] ?? "").trim();
+  const n = (key: string, one: string, many = one + "s") => (typeof plan.fields[key] === "number" && plan.fields[key] ? [`${plan.fields[key]} ${plan.fields[key] === 1 ? one : many}`] : []);
+  const stocks = Number(plan.fields.stocks ?? 0);
+  const why = (plan.fields.why as string[] | null | undefined) ?? [];
+  return [
+    { label: "Starting point", lines: r.now > 0 ? [`${shortInr(r.now)} in equity${stocks ? ` across ${stocks} stock${stocks === 1 ? "" : "s"}` : ""}`, ...(r.past !== null || r.how === HOW.first ? [`${REVIEW_YEAR} return: ${pastText(r)}`] : [])] : [] },
+    { label: "Why", lines: [why.join(", "), t("life")] },
+    { label: "Goal", lines: r.goal > 0 ? [goalText(r), ...(r.needed === null ? [] : [`Return needed: ${pct(r.needed)} a year`])] : [] },
+    { label: "Planned return", lines: r.planned === null ? [] : [`${pct(r.planned)} a year (core ${pct(r.core)}, satellite ${pct(1 - r.core)})`] },
+    { label: "Monthly investment", lines: r.invest > 0 ? [`${shortInr(r.invest)} a month, ${shortInr(r.equity)} in the year`] : [] },
+    { label: `Lesson from ${REVIEW_YEAR}`, lines: [t("lesson")] },
+    { label: "One system", lines: [t("system")] },
+    { label: "Top life area", lines: r.top ? [r.top.text ? `${r.top.label}: ${r.top.text}` : r.top.label] : [] },
+    { label: "Other areas", lines: r.areas.filter((a) => a.text && a !== r.top).map((a) => `${a.label}: ${a.text}`) },
+    { label: "Let go of", lines: [t("letgo"), t("leak") && `Money leak: ${t("leak")}`] },
+    { label: "Numbers", lines: [...n("n_books", "book"), ...n("n_stocks", "core stock studied", "core stocks studied"), ...n("n_sectors", "new sector studied", "new sectors studied"), ...(plan.fields.charity ? [`${plan.fields.charity}% of income to charity`] : [])] },
+    { label: "I will not", lines: r.wont },
+    { label: "My guardrail", lines: r.watch ? [r.watch.guardrail] : [] },
+    { label: "Review rhythm", lines: [...r.reviews.map((x) => `${x.label}: ${x.every.toLowerCase().replace("saturday and monday", "Saturday and Monday")}${x.month ? `, in ${x.month}` : ""}`), ...tasks(plan).map((x) => `${x.what}: ${x.every.toLowerCase()}`)] },
+  ].map((x) => ({ ...x, lines: x.lines.filter(Boolean) }));
+}
+
+export function planText(plan: Plan, name: string): string {
+  return [`${name ? `${name}'s` : "My"} ${PLAN_YEAR} plan`, ...planLines(plan).filter((x) => x.lines.length).map((x) => `${x.label}\n${x.lines.join("\n")}`)].join("\n\n");
+}
+
+const tasks = (plan: Plan) => (plan.rows.tasks ?? []).filter((t) => answered(t.what)).map((t) => ({ what: String(t.what), every: String(t.every ?? "Every week") }));
+
+/** What happens in each month, from reviews, blocked dates and big spends. */
+export function calendar(plan: Plan, r: Results = compute(plan)): { month: string; reviews: string[]; dates: string[]; spends: string[] }[] {
+  const own = tasks(plan);
+  return MONTHS.map((month, i) => ({
+    month,
+    reviews: [
+      ...r.reviews.filter((x) => x.months?.includes(i) || x.month === month).map((x) => x.label),
+      ...own.filter((t) => t.every === "Every month" || (t.every === "Every quarter" && CHECKIN_MONTHS.includes(i))).map((t) => t.what),
+      ...(CHECKIN_MONTHS.includes(i) ? ["Quarterly check-in"] : []),
+    ],
+    dates: (plan.rows.dates ?? []).filter((d) => answered(d.what) && d.month === month).sort((a, b) => Number(a.day ?? 99) - Number(b.day ?? 99))
+      .map((d) => { const extra = [d.day && `${d.day} ${month}`, d.days && `${d.days} day${d.days === 1 ? "" : "s"}`].filter(Boolean).join(", "); return `${d.what}${extra ? ` (${extra})` : ""}`; }),
+    spends: (plan.rows.spends ?? []).filter((s) => s.month === month && (answered(s.what) || s.amount)).map((s) => `${s.what || "Big spend"}${s.amount ? `: ${shortInr(Number(s.amount))}` : ""}`),
+  }));
+}
+export const everyWeek = (plan: Plan, r: Results = compute(plan)) => [...r.reviews.filter((x) => x.times === 52 || x.meeting).map((x) => x.label), ...tasks(plan).filter((t) => t.every === "Every week").map((t) => t.what)];
+
+/** What is still missing from the one-page plan, and where to fill it in. */
+export function missing(plan: Plan, r: Results = compute(plan)): { label: string; tab: TabId }[] {
   const has = (key: string) => answered(plan.fields[key]);
-  const out: Check[] = [];
-  const add = (key: string, label: string, tab: TabId, area: string, ready: boolean, todo: string, judge: () => [Status, string, string?]) => {
-    const [status, detail, action] = ready ? judge() : (["todo", todo] as [Status, string]);
-    out.push({ key, label, tab, area, status, detail, action: status === "good" ? undefined : action });
-  };
-
-  add("budget", "Budget balances", "budget", "Spending", r.income > 0 && r.needs > 0, "Fill in your monthly income and needs.", () =>
-    r.spare >= 0
-      ? ["good", r.spare > 0 ? `${rs(r.spare)} a month is still free. Give it a job.` : "Every rupee has a job."]
-      : ["focus", `Your plan spends ${rs(-r.spare)} a month more than you earn.`, `Close the ${rs(-r.spare)} monthly gap in my budget`]);
-  add("debt", "Costly loans", "networth", "Loans", r.owed > 0 || r.owned > 0, "List what you own and owe.", () =>
-    r.costly > 0
-      ? ["focus", `${rs(r.costly)} is owed at ${COSTLY_RATE}% or more. Clearing it first is hard to beat.`, `Clear ${rs(r.costly)} of high-interest loans`]
-      : ["good", r.owed > 0 ? `No loan costs ${COSTLY_RATE}% or more.` : "You have no loans."]);
-  add("emergency", "Emergency fund", "protection", "Protection", r.emergencyNeed > 0, "Fill in your monthly needs in the budget.", () =>
-    r.emergencyGap <= 0
-      ? ["good", "Your emergency fund is ready."]
-      : [r.emergencyGap <= r.emergencyNeed / 2 ? "improve" : "focus", `You need ${rs(r.emergencyNeed)} and are short by ${rs(r.emergencyGap)}.`, `Add ${rs(r.emergencyGap)} to my emergency fund`]);
-  add("life", "Life cover", "protection", "Protection", has("p_depend") && (!r.depends || r.lifeNeed > 0), "Say who depends on you, and fill in your income.", () =>
-    !r.depends
-      ? ["good", "Nobody depends on your income right now."]
-      : r.lifeGap <= 0
-        ? ["good", "Your cover matches your income and loans."]
-        : [r.lifeGap <= r.lifeNeed / 2 ? "improve" : "focus", `You need about ${rs(r.lifeNeed)} and are short by ${rs(r.lifeGap)}.`, `Get quotes for ${rs(r.lifeGap)} more life cover`]);
-  add("health", "Health cover", "protection", "Protection", has("p_health_want"), "Decide how much health cover you want.", () =>
-    r.healthGap <= 0
-      ? ["good", "You have the health cover you want."]
-      : [has("p_health") ? "improve" : "focus", `You are ${rs(r.healthGap)} short of the cover you want.`, `Raise family health cover by ${rs(r.healthGap)}`]);
-  add("invest", "Investing rate", "budget", "Saving", r.income > 0, "Fill in your monthly income.", () => {
-    const rate = r.investRate ?? 0;
-    return rate >= 0.2
-      ? ["good", `You plan to invest ${pc(rate)} of your income.`]
-      : [rate >= 0.1 ? "improve" : "focus", `You plan to invest ${pc(rate)} of your income. 20% is a good first target.`, `Raise monthly investing by ${rs(r.income * 0.2 - r.investing)} to reach 20% of income`];
-  });
-  add("goals", "Goals are funded", "goals", "Goals", r.goalsReady > 0, "Add a goal with an amount and a year.", () =>
-    r.goalsNeed <= r.investing + 0.5
-      ? ["good", `Your goals need ${rs(r.goalsNeed)} a month and you plan to invest ${rs(r.investing)}.`]
-      : [r.goalsNeed <= r.investing * 1.5 ? "improve" : "focus", `Your goals need ${rs(r.goalsNeed)} a month, ${rs(r.goalsNeed - r.investing)} more than you plan to invest.`, `Find ${rs(r.goalsNeed - r.investing)} more a month for my goals, or move a date`]);
-  add("mix", "Investment mix", "investing", "Investing", r.invested > 0 && r.mixTotal > 0, "Set your target mix and fill in what you own.", () =>
-    Math.abs(r.mixTotal - 1) > 0.001
-      ? ["improve", `Your target mix adds up to ${pc(r.mixTotal)}. It should be 100%.`, "Fix my target mix so it adds up to 100%"]
-      : r.mixDrift <= 0.1 + 1e-9
-        ? ["good", "Your mix is close to your target."]
-        : [r.mixDrift <= 0.2 + 1e-9 ? "improve" : "focus", `One part of your mix is ${Math.round(r.mixDrift * 100)} points away from your target.`, "Move my investments towards my target mix"]);
-  add("paper", "Paperwork", "protection", "Protection", r.paperwork > 0 || has("p_depend") || has("p_have") || has("p_cover"), "Tick the paperwork that is already done.", () =>
-    r.paperwork === PAPERWORK.length
-      ? ["good", "Everything is in order."]
-      : [r.paperwork >= 3 ? "improve" : "focus", `${r.paperwork} of ${PAPERWORK.length} done.`, "Finish nominees, will and the family account list"]);
-  return out;
+  const list: [boolean, string, TabId][] = [
+    [r.now > 0, "Portfolio value", "today"], [r.past !== null || r.how === HOW.first, `${REVIEW_YEAR} return`, "today"], [has("lesson"), `Lesson from ${REVIEW_YEAR}`, "review"],
+    [r.watch !== null, "Mindset", "mindset"], [r.moneyReady && has("invest"), "Income and monthly investment", "money"], [r.goal > 0 && !!r.goalYear, "Goal and year", "goal"],
+    [r.planned !== null, "Planned return", "goal"], [r.top !== null, "Top life area", "life"], [has("system"), "One system", "focus"], [r.wont.length > 0, "Things I will not do", "focus"],
+  ];
+  return list.filter(([ok]) => !ok).map(([, label, tab]) => ({ label, tab }));
 }
 
-const ORDER: Record<Status, number> = { focus: 0, improve: 1, todo: 2, good: 3 };
-/** Stable sort: within a status, the order above is already the order of urgency. */
-export const byUrgency = (checks: Check[]) => [...checks].sort((a, b) => ORDER[a.status] - ORDER[b.status]);
-
-/** Out of 100 over the checks that have enough answers. null until three can be judged. */
-export function healthScore(checks: Check[]): number | null {
-  const judged = checks.filter((c) => c.status !== "todo");
-  if (judged.length < 3) return null;
-  return Math.round((judged.reduce((a, c) => a + (c.status === "good" ? 1 : c.status === "improve" ? 0.5 : 0), 0) / judged.length) * 100);
-}
-
-/** Sections with at least one answer, for the tick marks on the tabs. */
-export function progress(plan: Plan, tab: TabId): { done: number; total: number } {
-  const sections = TABS.find((t) => t.id === tab)!.sections;
-  const done = sections.filter((s) => (s.table ? (plan.rows[s.table.key] ?? []).some((row) => Object.values(row).some(answered)) : s.fields!.some((f) => answered(plan.fields[f.key])))).length;
-  return { done, total: sections.length };
+/** True when every section that isn't optional has an answer. */
+export function tabDone(plan: Plan, tab: TabId): boolean {
+  if (tab === "plan") return missing(plan).length === 0;
+  return TABS.find((t) => t.id === tab)!.sections.filter((s) => !s.optional).every((s) => s.fields!.some((f) => answered(plan.fields[f.key])));
 }
 
 /** Reads amounts the way people type them: "1,20,000", "₹5L", "2.5 cr", "40k". undefined if it isn't a number. */
@@ -251,11 +223,4 @@ export function parseAmount(raw: string): number | null | undefined {
   const unit = m[2]?.startsWith("k") ? 1e3 : m[2]?.startsWith("l") ? 1e5 : m[2]?.startsWith("c") ? 1e7 : 1;
   const value = Math.round(Number(m[1]) * unit * 100) / 100;
   return Math.abs(value) > 1e13 ? undefined : value;
-}
-
-/** ₹12.5 L, ₹3.2 Cr: easier to read than long figures. */
-export function shortInr(x: number): string {
-  const a = Math.abs(x), sign = x < 0 ? "−" : "";
-  const f = (d: number, u: string) => `${sign}₹${(a / d).toLocaleString("en-IN", { maximumFractionDigits: 2 })} ${u}`;
-  return a >= 1e7 ? f(1e7, "Cr") : a >= 1e5 ? f(1e5, "L") : `${sign}₹${Math.round(a).toLocaleString("en-IN")}`;
 }

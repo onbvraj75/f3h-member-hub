@@ -1,29 +1,18 @@
 "use client";
 import { useRef } from "react";
-import { Plus, Trash2 } from "lucide-react";
-import { inr } from "@/lib/journal/format";
+import { Plus, X } from "lucide-react";
 import type { TableDef } from "@/lib/planner/config";
-import type { Results, Row } from "@/lib/planner/calc";
+import type { Row } from "@/lib/planner/calc";
 import { FieldInput } from "./FieldInput";
 
-/** One line under a row with what we worked out from it. */
-function outcome(table: string, i: number, r: Results): string | null {
-  const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-  if (table === "debts") {
-    const d = r.debts[i];
-    if (!d || d.amount <= 0) return null;
-    const time = d.months === null ? "The EMI doesn't cover the interest, so this loan won't close." : `Closes in ${[d.months >= 12 && count(Math.floor(d.months / 12), "year"), d.months % 12 > 0 && count(d.months % 12, "month")].filter(Boolean).join(" ")}.`;
-    return `${time} Interest is about ${inr(d.interest)} a year now.`;
-  }
-  if (table === "goals") {
-    const g = r.goals[i];
-    if (!g || g.target <= 0 || g.months <= 0) return null;
-    return g.monthly > 0 ? `Invest ${inr(g.monthly)} a month for ${g.months} months.` : "Your savings should already get you there.";
-  }
-  return null;
-}
+// Width of each column by how many there are: phone (of 6) and wider screens (of 12).
+const SPANS: Record<number, string[]> = {
+  2: ["col-span-6 md:col-span-8", "col-span-6 md:col-span-4"],
+  3: ["col-span-6 md:col-span-6", "col-span-3 md:col-span-3", "col-span-3 md:col-span-3"],
+  4: ["col-span-6 md:col-span-5", "col-span-2", "col-span-2", "col-span-2 md:col-span-3"],
+};
 
-export function TableInput({ table: t, rows, results, onChange }: { table: TableDef; rows: Row[]; results: Results; onChange: (rows: Row[]) => void }) {
+export function TableInput({ table: t, rows, onChange }: { table: TableDef; rows: Row[]; onChange: (rows: Row[]) => void }) {
   // Stable keys, so removing a row in the middle doesn't move the cursor or a half-typed number to another row.
   const ids = useRef<number[]>([]);
   const next = useRef(0);
@@ -35,29 +24,21 @@ export function TableInput({ table: t, rows, results, onChange }: { table: Table
     onChange(rows.filter((_, j) => j !== i));
   }
   return (
-    <div className="space-y-3">
-      {rows.length === 0 && <p className="rounded-xl border border-dashed border-slate-300 px-4 py-5 text-center text-sm text-slate-500">{t.empty}</p>}
-      {rows.map((row, i) => {
-        const note = outcome(t.key, i, results);
-        return (
-          <div key={ids.current[i]} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
-            <div className="flex items-start gap-2">
-              <div className="grid flex-1 grid-cols-2 gap-3 md:grid-cols-4">
-                {t.columns.map((c, j) => (
-                  <div key={c.key} className={j === 0 ? "col-span-full" : ""}>
-                    <div className="mb-1 truncate text-[11px] font-semibold text-slate-500" title={c.label}>{c.label}</div>
-                    <FieldInput compact field={c} value={row[c.key]} onChange={(v) => onChange(rows.map((r, k) => (k === i ? { ...r, [c.key]: v } : r)))} />
-                  </div>
-                ))}
+    <div className="space-y-2">
+      {rows.map((row, i) => (
+        <div key={ids.current[i]} className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-2 md:border-0 md:bg-transparent md:p-0">
+          <div className="grid flex-1 grid-cols-6 gap-2 md:grid-cols-12">
+            {t.columns.map((c, j) => (
+              <div key={c.key} className={SPANS[t.columns.length][j]}>
+                <FieldInput compact field={{ ...c, placeholder: c.placeholder ?? c.label }} value={row[c.key]} onChange={(v) => onChange(rows.map((r, k) => (k === i ? { ...r, [c.key]: v } : r)))} />
               </div>
-              <button type="button" onClick={() => remove(i)} aria-label={`Remove ${row[t.columns[0].key] || `row ${i + 1}`}`} title="Remove" className="mt-5 grid h-10 w-9 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600">
-                <Trash2 size={16} />
-              </button>
-            </div>
-            {note && <p className="mt-2 text-xs font-medium text-navy-700">{note}</p>}
+            ))}
           </div>
-        );
-      })}
+          <button type="button" onClick={() => remove(i)} aria-label={`Remove ${row.what || `row ${i + 1}`}`} title="Remove" className="grid h-11 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 hover:border-rose-200 hover:text-rose-600">
+            <X size={16} />
+          </button>
+        </div>
+      ))}
       {rows.length < t.max && (
         <button type="button" className="btn-ghost" onClick={() => onChange([...rows, {}])}><Plus size={16} /> {t.add}</button>
       )}

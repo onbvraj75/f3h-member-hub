@@ -93,14 +93,15 @@ Members open **Habits** to build good investing habits and write a weekly learni
 - **Privacy**: ticks and learnings are private. Other members see only weekly habit points on the Habit board, and learnings the author chose to share on the Learnings wall.
 - **Set up**: run `supabase/migrations/20261218200000_habit_tracker.sql` in Supabase's SQL Editor.
 
-## 2027 financial planner
+## 2027 planner
 
-Members open **2027 planner** to look back at 2026 and plan 2027. Nine tabs: 2026 review, Net worth, 2027 budget, Investing, Goals, Protection, Freedom, Action plan, Summary.
+Members open **2027 planner** to look back at 2026 and plan 2027. Eight tabs: Today, 2026 review, Mindset, Money flow, Goal, Life areas, Focus, My plan.
 
 - Answers save by themselves. If the same plan is open in two places, the older copy is refused rather than overwriting the newer one.
-- **Summary** scores nine checks (budget, costly loans, emergency fund, life and health cover, investing rate, goals, mix, paperwork), lists the most urgent first, and can add each to the action plan. Limits such as 20% invested or 12% interest are rules of thumb in `src/lib/planner/calc.ts`.
-- **Excel**: "Download my plan" or "Blank template". Totals are live formulas, with a year-by-year freedom path and a monthly tracker. `excel.test.ts` recalculates the file in LibreOffice (when installed) and compares it with the app.
-- **Questions** live in `src/lib/planner/config.ts`; the screens and the Excel file are both built from it. Adding a question needs no database change. Never rename a `key`, or old answers are lost.
+- **Results** appear under the questions: last year's return, the return the goal needs, whether the plan reaches it, the money left over in the year, a mindset guardrail and review hours. The sums are in `src/lib/planner/calc.ts`.
+- **My plan** shows everything on one page, what is still missing, a month-by-month calendar and four quarterly check-ins. Members can copy it as text, download it, or delete it.
+- **Excel**: "Download Excel" or "Blank template". Results are live formulas, and there is a calendar and a monthly tracker. `excel.test.ts` recalculates the file in LibreOffice (when installed) and compares it with the app.
+- **Questions** live in `src/lib/planner/config.ts`, including the F3H systems, reviews and mindset options. The screens and the Excel file are both built from it. Adding a question needs no database change. Never rename a `key`, or old answers are lost.
 - **Next year**: change `PLAN_YEAR`. Each year is stored as its own plan.
 - **Privacy**: row-level security limits each plan to its owner. Admins have no screen or access rule for it.
 - **Set up**: run `supabase/migrations/20261226000000_yearly_planner.sql` in Supabase's SQL Editor.
