@@ -6,7 +6,7 @@
 export type Sector = {
   id: string;
   name: string;
-  index: string; // Yahoo symbol of the NSE sectoral index ("" if Yahoo has none: ranked by its stocks' average)
+  index: string; // Yahoo symbol of the sector index, for reference; ranking uses the stocks' average so every sector is measured the same way
   niftyCsv?: string; // constituent file name on niftyindices.com
   stocks: string[]; // fallback constituents (NSE symbols)
 };

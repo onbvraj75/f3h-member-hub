@@ -100,7 +100,7 @@ export function SectorExplorer({ sectors: top, extra }: { sectors: SectorPerf[];
                 <span className="flex-1">
                   <span className={clsx("block text-sm font-semibold", active ? "text-white" : "text-navy-900")}>{s.name}</span>
                   <span className={clsx("text-xs", active ? "text-slate-300" : "text-slate-500")}>
-                    {isExtra || s.approx ? "Week, stock average" : "Week"}
+                    {`Last week · ${s.stocks} stocks`}
                     {hits !== null && ` · ${hits} breakout${hits === 1 ? "" : "s"}`}
                   </span>
                 </span>
@@ -153,7 +153,7 @@ export function SectorExplorer({ sectors: top, extra }: { sectors: SectorPerf[];
                 <tr>
                   <th className="th">Stock</th>
                   <th className="th text-right">Latest price</th>
-                  <th className="th text-right">1W change</th>
+                  <th className="th text-right">Last week</th>
                   <th className="th text-right">52W high</th>
                   <th className="th text-right">RSI (14)</th>
                   <th className="th text-right">20D EMA</th>
