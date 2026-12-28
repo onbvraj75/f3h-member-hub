@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ema, pctChange, rsi } from "./indicators";
+import { completedWeekChange, ema, pctChange, rsi } from "./indicators";
 
 describe("ema", () => {
   it("equals the price for a flat series", () => {
@@ -34,5 +34,28 @@ describe("pctChange", () => {
   it("compares against 5 sessions back", () => {
     expect(pctChange([100, 1, 1, 1, 1, 110])).toBeCloseTo(10);
     expect(pctChange([1, 2, 3])).toBeNull();
+  });
+});
+
+describe("completed Mon–Fri week (IST)", () => {
+  // Daily bars at 09:15 IST (03:45 UTC). Dec 2026: Mon 14 .. Fri 18, Mon 21 .. Thu 24 (25 = holiday), Mon 28.
+  const bar = (d: string) => Date.parse(`${d}T03:45:00Z`) / 1000;
+  const days = ["2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-28"];
+  const ts = days.map(bar);
+  const closes = [100, 100, 101, 102, 103, 110, 111, 112, 113, 121, 50];
+
+  it("on a Monday uses last week, ignoring today's live price", () => {
+    const now = Date.parse("2026-12-28T07:00:00Z"); // Mon 12:30 IST
+    const w = completedWeekChange(closes, ts, now)!;
+    expect(w.change).toBeCloseTo(10); // Thu 24 close 121 vs Fri 18 close 110
+    expect(new Date(w.from).toISOString().slice(0, 10)).toBe("2026-12-21");
+    expect(new Date(w.to).toISOString().slice(0, 10)).toBe("2026-12-24");
+  });
+  it("on Friday evening still uses the previous week", () => {
+    expect(completedWeekChange(closes, ts, Date.parse("2026-12-18T14:00:00Z"))).toBeNull(); // week of 7 Dec has no earlier close
+  });
+  it("from Saturday (IST) switches to the week just ended", () => {
+    const sat = Date.parse("2026-12-18T19:00:00Z"); // Sat 00:30 IST
+    expect(completedWeekChange(closes, ts, sat)!.change).toBeCloseTo(10); // Fri 18 close 110 vs Fri 11 close 100
   });
 });

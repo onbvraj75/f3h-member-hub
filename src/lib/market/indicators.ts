@@ -38,3 +38,51 @@ export function pctChange(closes: number[], sessions = 5): number | null {
   if (!then) return null;
   return ((now - then) / then) * 100;
 }
+
+// ---- Completed Monday–Friday week (IST) ----
+
+const IST_OFFSET_MS = 330 * 60_000;
+const DAY_MS = 86_400_000;
+
+/** Midnight IST (as a UTC timestamp in ms) of the Monday of the week containing `ms`. */
+export function istWeekMonday(ms: number): number {
+  const ist = ms + IST_OFFSET_MS;
+  const day = new Date(ist).getUTCDay(); // 0 = Sunday
+  const midnight = Math.floor(ist / DAY_MS) * DAY_MS;
+  return midnight - ((day + 6) % 7) * DAY_MS - IST_OFFSET_MS;
+}
+
+/**
+ * The last fully finished trading week: on Saturday and Sunday it is the week just ended,
+ * on Monday to Friday it is the week before (the current week is still running).
+ */
+export function lastCompletedWeekMonday(now: number): number {
+  const thisMonday = istWeekMonday(now);
+  const istDay = new Date(now + IST_OFFSET_MS).getUTCDay();
+  const weekend = istDay === 6 || istDay === 0;
+  return weekend ? thisMonday : thisMonday - 7 * DAY_MS;
+}
+
+export type WeekChange = { change: number; from: number; to: number }; // from/to = first/last trading day (ms)
+
+/**
+ * % change over a completed Mon–Fri week: last close of that week against the last close before it.
+ * `timestamps` are bar times in seconds (Yahoo), oldest first. Holidays are handled naturally.
+ */
+export function completedWeekChange(closes: number[], timestamps: number[], now: number = Date.now()): WeekChange | null {
+  const start = lastCompletedWeekMonday(now);
+  const end = start + 7 * DAY_MS;
+  let first = -1;
+  let last = -1;
+  for (let i = 0; i < timestamps.length; i++) {
+    const t = timestamps[i] * 1000;
+    if (t >= start && t < end) {
+      if (first < 0) first = i;
+      last = i;
+    }
+  }
+  if (first < 1 || last < 0) return null; // need a close before the week starts
+  const before = closes[first - 1];
+  if (!before) return null;
+  return { change: ((closes[last] - before) / before) * 100, from: timestamps[first] * 1000, to: timestamps[last] * 1000 };
+}
