@@ -51,11 +51,16 @@ describe("completed Mon–Fri week (IST)", () => {
     expect(new Date(w.from).toISOString().slice(0, 10)).toBe("2026-12-21");
     expect(new Date(w.to).toISOString().slice(0, 10)).toBe("2026-12-24");
   });
-  it("on Friday evening still uses the previous week", () => {
-    expect(completedWeekChange(closes, ts, Date.parse("2026-12-18T14:00:00Z"))).toBeNull(); // week of 7 Dec has no earlier close
+  it("before Friday 8 PM IST still uses the previous week", () => {
+    expect(completedWeekChange(closes, ts, Date.parse("2026-12-18T14:29:00Z"))).toBeNull(); // Fri 19:59 IST: week of 7 Dec has no earlier close
   });
-  it("from Saturday (IST) switches to the week just ended", () => {
-    const sat = Date.parse("2026-12-18T19:00:00Z"); // Sat 00:30 IST
-    expect(completedWeekChange(closes, ts, sat)!.change).toBeCloseTo(10); // Fri 18 close 110 vs Fri 11 close 100
+  it("from Friday 8 PM IST switches to the week just ended", () => {
+    expect(completedWeekChange(closes, ts, Date.parse("2026-12-18T14:30:00Z"))!.change).toBeCloseTo(10); // Fri 18 close 110 vs Fri 11 close 100
+    expect(completedWeekChange(closes, ts, Date.parse("2026-12-19T19:00:00Z"))!.change).toBeCloseTo(10); // and through the weekend
+  });
+  it("switches on Friday 8 PM even when Friday is a holiday", () => {
+    // Fri 25 Dec is a holiday; at 20:00 IST that day the week of 21–24 Dec takes over.
+    const w = completedWeekChange(closes, ts, Date.parse("2026-12-25T14:30:00Z"))!;
+    expect(new Date(w.to).toISOString().slice(0, 10)).toBe("2026-12-24");
   });
 });

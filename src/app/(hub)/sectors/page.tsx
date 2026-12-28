@@ -1,5 +1,6 @@
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SectorExplorer } from "@/components/market/SectorExplorer";
+import { SectorHeatmap } from "@/components/market/SectorHeatmap";
 import { rankSectors, sectorStocks, type SectorPerf } from "@/lib/market/data";
 import { loadOthersSector } from "@/lib/market/custom";
 
@@ -23,13 +24,14 @@ export default async function SectorsPage() {
     <div>
       <PageHeader
         title="Sector breakouts"
-        subtitle={`The 5 strongest of ${ranked.length || 20} NSE sectors for the week of ${weekLabel} (Monday to Friday). The ranking is redone every weekend. Pick a sector to scan every stock in its Nifty index for breakouts.`}
+        subtitle={`The 5 strongest of ${ranked.length || 20} NSE sectors for the week of ${weekLabel} (Monday to Friday). The ranking is refreshed every Friday at 8:00 PM IST. Pick a sector to scan every stock in its Nifty index for breakouts.`}
       />
       {ranked.length === 0 && !othersPerf ? (
         <div className="card p-8 text-center text-sm text-slate-500">Market data is unavailable right now. Please try again in a few minutes.</div>
       ) : (
         <SectorExplorer sectors={ranked.slice(0, 5)} extra={othersPerf} />
       )}
+      <SectorHeatmap sectors={ranked} weekLabel={weekLabel} />
       <p className="mt-6 text-xs text-slate-400">
         A sector&apos;s weekly change is the average change of all its Nifty index stocks, each counted equally, from the close before Monday to the close of the last trading day of that week. Every sector is measured the same way, and prices during the current week don&apos;t move the ranking. Breakout signals (RSI, EMAs, volume) use the latest prices. Data from Yahoo Finance, delayed. For education only, not investment advice.
       </p>

@@ -52,15 +52,17 @@ export function istWeekMonday(ms: number): number {
   return midnight - ((day + 6) % 7) * DAY_MS - IST_OFFSET_MS;
 }
 
+/** The new week's ranking goes live at this time every Friday (IST), after the 3:30 PM close. */
+export const WEEK_SWITCH = { weekday: "Friday", hourIST: 20 } as const;
+
 /**
- * The last fully finished trading week: on Saturday and Sunday it is the week just ended,
- * on Monday to Friday it is the week before (the current week is still running).
+ * Monday (IST midnight, UTC ms) of the week the ranking shows: from Friday 8:00 PM IST it is the
+ * week just ending; before that it is the week before. Holds even when Friday is a market holiday.
  */
 export function lastCompletedWeekMonday(now: number): number {
   const thisMonday = istWeekMonday(now);
-  const istDay = new Date(now + IST_OFFSET_MS).getUTCDay();
-  const weekend = istDay === 6 || istDay === 0;
-  return weekend ? thisMonday : thisMonday - 7 * DAY_MS;
+  const switchAt = thisMonday + 4 * DAY_MS + WEEK_SWITCH.hourIST * 3_600_000;
+  return now >= switchAt ? thisMonday : thisMonday - 7 * DAY_MS;
 }
 
 export type WeekChange = { change: number; from: number; to: number }; // from/to = first/last trading day (ms)

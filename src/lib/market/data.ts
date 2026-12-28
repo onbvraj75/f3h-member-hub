@@ -1,4 +1,4 @@
-import { completedWeekChange, ema, pctChange, rsi } from "./indicators";
+import { completedWeekChange, ema, lastCompletedWeekMonday, pctChange, rsi } from "./indicators";
 import { SECTORS, type Sector } from "./sectors";
 import { parseConstituentCsv, screenChecks, volumeRatio, type ScreenChecks } from "./screen";
 
@@ -30,14 +30,19 @@ export type StockRow = {
   checks: ScreenChecks;
 };
 
-async function fetchSeries(symbol: string, range: "1mo" | "2y"): Promise<(Series & { name: string }) | null> {
-  if (process.env.MARKET_DATA_FIXTURE === "1") return fixtureSeries(symbol, range);
-  const path = `/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=1d`;
+// A fixed date window (seconds) instead of a rolling range. Its URL changes every week, so a cached
+// response from before the weekly switch can never be served after it.
+type Window = { period1: number; period2: number };
+
+async function fetchSeries(symbol: string, range: "1mo" | "2y" | Window): Promise<(Series & { name: string }) | null> {
+  if (process.env.MARKET_DATA_FIXTURE === "1") return fixtureSeries(symbol, typeof range === "string" ? range : range.period2 - range.period1 > 90 * 86_400 ? "2y" : "1mo");
+  const span = typeof range === "string" ? `range=${range}` : `period1=${range.period1}&period2=${range.period2}`;
+  const path = `/v8/finance/chart/${encodeURIComponent(symbol)}?${span}&interval=1d`;
   for (const host of HOSTS) {
     try {
       const res = await fetch(host + path, {
         headers: { "User-Agent": "Mozilla/5.0 (compatible; F3HMemberHub/1.0)", Accept: "application/json" },
-        next: { revalidate: REVALIDATE_SECONDS },
+        next: { revalidate: typeof range === "string" ? REVALIDATE_SECONDS : 86_400 },
       });
       if (!res.ok) continue;
       const json = await res.json();
@@ -101,13 +106,17 @@ export async function constituents(sector: Sector): Promise<string[]> {
 
 /**
  * Every sector ranked on the same measure: the equal-weight average change of its index constituents
- * over the last completed Monday–Friday week. It re-ranks by itself each weekend (from Saturday IST);
+ * over the last completed Monday–Friday week. It re-ranks by itself every Friday at 8:00 PM IST;
  * prices during the week don't move it.
  */
 export async function rankSectors(now: number = Date.now()): Promise<{ sectors: SectorPerf[]; week: WeekRange | null }> {
+  // From three weeks before the ranked week to the Saturday after it (IST). This URL is first used at
+  // Friday 8 PM IST, after that day's closing prices are final, so it can safely be cached for a day.
+  const monday = lastCompletedWeekMonday(now);
+  const window: Window = { period1: Math.floor((monday - 21 * 86_400_000) / 1000), period2: Math.floor((monday + 5 * 86_400_000) / 1000) };
   const memo = new Map<string, Promise<ReturnType<typeof completedWeekChange>>>();
   const weekOf = (sym: string) => {
-    if (!memo.has(sym)) memo.set(sym, fetchSeries(`${sym}.NS`, "1mo").then((x) => (x ? completedWeekChange(x.closes, x.timestamps, now) : null)));
+    if (!memo.has(sym)) memo.set(sym, fetchSeries(`${sym}.NS`, window).then((x) => (x ? completedWeekChange(x.closes, x.timestamps, now) : null)));
     return memo.get(sym)!;
   };
   let week: WeekRange | null = null;
@@ -124,7 +133,11 @@ export async function rankSectors(now: number = Date.now()): Promise<{ sectors: 
 
 /** One stock's latest price, 52-week high, RSI(14), 20D and 100D EMA, volume surge and screen result. */
 export async function stockRow(symbol: string): Promise<StockRow | null> {
-  const s = await fetchSeries(`${symbol}.NS`, "2y");
+  // A window ending at the next 15-minute mark: the URL changes every 15 minutes, so a stale cached
+  // copy (e.g. one fetched during Friday's session) is never served after the Friday 8 PM switch.
+  const step = REVALIDATE_SECONDS * 1000;
+  const end = Math.ceil(Date.now() / step) * step;
+  const s = await fetchSeries(`${symbol}.NS`, { period1: Math.floor((end - 730 * 86_400_000) / 1000), period2: Math.floor(end / 1000) });
   if (!s || s.closes.length < 6) return null;
   const price = s.price ?? s.closes[s.closes.length - 1];
   const yearAgo = Date.now() / 1000 - 365 * 86400;
