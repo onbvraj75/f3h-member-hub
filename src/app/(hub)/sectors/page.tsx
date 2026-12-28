@@ -23,7 +23,7 @@ export default async function SectorsPage() {
     <div>
       <PageHeader
         title="Sector breakouts"
-        subtitle={`The 5 strongest of ${ranked.length || 20} NSE sectors for the week of ${weekLabel} (Monday to Friday). The ranking is redone every weekend. Pick a sector to scan every stock in its Nifty index for breakouts.`}
+        subtitle={`The 5 strongest of ${ranked.length || 20} NSE sectors for the week of ${weekLabel} (Monday to Friday). The ranking is refreshed every Friday at 8:00 PM IST. Pick a sector to scan every stock in its Nifty index for breakouts.`}
       />
       {ranked.length === 0 && !othersPerf ? (
         <div className="card p-8 text-center text-sm text-slate-500">Market data is unavailable right now. Please try again in a few minutes.</div>
