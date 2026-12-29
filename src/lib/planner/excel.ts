@@ -350,7 +350,7 @@ export async function buildWorkbook(source: Plan | null, memberName = ""): Promi
       ["Let go of", () => own("letgo"), s("letgo"), "text"],
       ["Money leak to stop", () => own("leak"), s("leak"), "text"],
       ["Books to read", () => own("n_books"), plan.fields.n_books as Result, "num"],
-      ["Core stocks to study", () => own("n_stocks"), plan.fields.n_stocks as Result, "num"],
+      ["LTPF stocks to study", () => own("n_stocks"), plan.fields.n_stocks as Result, "num"],
       ["New sectors to study", () => own("n_sectors"), plan.fields.n_sectors as Result, "num"],
       ["Charity (% of income)", () => own("charity"), plan.fields.charity as Result, "num"],
       ["Review rhythm", () => join(REVIEWS.map((x) => `IF(${at(x.key)}="Yes",${text(`${x.label}: ${x.every}`)}${x.monthKey ? `&", in "&${at(x.monthKey)}` : ""},"")`), NEW_LINE), r.reviews.map((x) => `${x.label}: ${x.every}${x.month ? `, in ${x.month}` : ""}`).join("\n"), "text"],

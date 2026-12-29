@@ -66,8 +66,8 @@ describe("compute", () => {
 describe("my plan", () => {
   it("puts reviews, dates and spends in the right month", () => {
     const c = calendar(samplePlan());
-    expect(c[3].reviews).toEqual(["Core review", "Tax planning", "Study group"]);
-    expect(c[9]).toEqual({ month: "Oct", reviews: ["Core review", "Study group"], dates: ["Family trip (9 Oct, 6 days)"], spends: ["Family trip: ₹90,000"] });
+    expect(c[3].reviews).toEqual(["Long-term portfolio (LTPF) review", "Tax planning", "Study group"]);
+    expect(c[9]).toEqual({ month: "Oct", reviews: ["Long-term portfolio (LTPF) review", "Study group"], dates: ["Family trip (9 Oct, 6 days)"], spends: ["Family trip: ₹90,000"] });
     expect(c[2].reviews).toContain("Quarterly check-in");
   });
   it("lists what is missing and marks finished tabs", () => {
