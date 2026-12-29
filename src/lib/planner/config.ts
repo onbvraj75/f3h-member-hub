@@ -90,10 +90,10 @@ export const LIFE_AREAS = [
 export type Review = { key: string; label: string; every: string; hours: number; times: number; months?: number[]; monthKey?: string; month?: string; meeting?: boolean };
 /** Reviews offered in the Focus tab. `months` (0 = January) is where each lands in the calendar; weekly ones have none. */
 export const REVIEWS: Review[] = [
-  { key: "rv_satellite", label: "Satellite review", every: "Every week, 1 hour", hours: 1, times: 52 },
+  { key: "rv_satellite", label: "Short-term portfolio (STPF) review", every: "Every week, 1 hour", hours: 1, times: 52 },
   { key: "rv_journal", label: "Trading journal update", every: "Every week, 15 minutes", hours: 0.25, times: 52 },
-  { key: "rv_core", label: "Core review", every: "Every month, 1 hour", hours: 1, times: 12, months: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
-  { key: "rv_deep", label: "Six Engine deep review of my core stocks", every: "Every quarter, 10 hours", hours: 10, times: 4, months: [1, 4, 7, 10] },
+  { key: "rv_core", label: "Long-term portfolio (LTPF) review", every: "Every month, 1 hour", hours: 1, times: 12, months: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+  { key: "rv_deep", label: "Six Engine deep review of my LTPF stocks", every: "Every quarter, 10 hours", hours: 10, times: 4, months: [1, 4, 7, 10] },
   { key: "rv_rebalance", label: "Re-score and rebalance", every: "Twice a year, 3 hours", hours: 3, times: 2, months: [0, 6] },
   { key: "rv_tax", label: "Tax planning", every: "Once a year, 2 hours", hours: 2, times: 1, monthKey: "rv_tax_month", month: "Mar" },
   { key: "rv_harvest", label: "Tax-loss harvesting", every: "Once a year, 1 hour", hours: 1, times: 1, monthKey: "rv_harvest_month", month: "Feb" },
@@ -120,7 +120,7 @@ export const TABS: Tab[] = [
         id: "equity", title: "Your equity portfolio",
         fields: [
           money("eq_now", "Value today", "Stocks and equity funds"),
-          { key: "core", label: "Core share", kind: "slider", default: 60, max: 100, hint: "Core is what you hold for years. Satellite is the rest." },
+          { key: "core", label: "Long-term portfolio (LTPF) share", kind: "slider", default: 60, max: 100, hint: "LTPF is what you hold for years. The rest is your short-term portfolio (STPF)." },
         ],
       },
       {
@@ -176,7 +176,7 @@ export const TABS: Tab[] = [
         ],
       },
       { id: "number", title: "Your number", fields: [money("goal", "Equity portfolio I want"), { key: "goal_year", label: "By the end of", kind: "choice", options: Array.from({ length: 34 }, (_, i) => String(PLAN_YEAR + i)) }] },
-      { id: "return", title: "The return you are planning on", detail: "What you expect each year, before tax. A lower number is a safer plan.", fields: [percent("ret_core", "Core (% a year)"), percent("ret_sat", "Satellite (% a year)")] },
+      { id: "return", title: "The return you are planning on", detail: "What you expect each year, before tax. A lower number is a safer plan.", fields: [percent("ret_core", "Long-term portfolio, LTPF (% a year)"), percent("ret_sat", "Short-term portfolio, STPF (% a year)")] },
     ],
   },
   {
@@ -184,7 +184,7 @@ export const TABS: Tab[] = [
     sections: [
       { id: "areas", fields: [...LIFE_AREAS.map((a): Field => ({ key: a.key, label: a.label, kind: "text", placeholder: a.placeholder })), { key: "life_top", label: "Most important area", kind: "choice", options: LIFE_AREAS.map((a) => a.label) }] },
       { id: "letgo", title: "Make space", fields: [{ key: "letgo", label: "One thing I will let go of", kind: "long", hint: "A thing, a habit or a worry", placeholder: "e.g. Checking the phone before getting out of bed" }] },
-      { id: "numbers", title: `My numbers for ${PLAN_YEAR}`, optional: true, fields: [count("n_books", "Books to read"), count("n_stocks", "Core stocks to study"), count("n_sectors", "New sectors to study"), { ...percent("charity", "Charity (% of income)"), max: 100 }] },
+      { id: "numbers", title: `My numbers for ${PLAN_YEAR}`, optional: true, fields: [count("n_books", "Books to read"), count("n_stocks", "LTPF stocks to study"), count("n_sectors", "New sectors to study"), { ...percent("charity", "Charity (% of income)"), max: 100 }] },
       {
         id: "dates", title: "Dates to block", detail: "Holidays, family functions, health check-ups, policy renewals. The day is optional.", optional: true,
         table: {
